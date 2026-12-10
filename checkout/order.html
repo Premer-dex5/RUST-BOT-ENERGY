@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- refresh -->
+  <title>License order · RUST BOT ENERGY</title>
+  <link rel="stylesheet" href="checkout.css">
+</head>
+<body>
+  <main>
+    <header><span class="brand">RUST BOT ENERGY</span><span class="network">Solana Mainnet</span></header>
+    <article>
+      <section class="summary">
+        <h1>Perpetual license</h1>
+        <p class="scope">One activation wallet</p>
+        <div class="amount"><!-- amount --><span data-preview>Invoice amount ·</span> <span>USDC</span></div>
+        <div class="status" role="status"><!-- status --><span data-preview>Checkout preview</span></div>
+        <dl>
+          <dt>Activation wallet</dt><dd><code><!-- payer --><span data-preview>Your public Solana address</span></code></dd>
+          <dt>Payment recipient</dt><dd><code><!-- merchant --><span data-preview>Seller’s Solana address</span></code></dd>
+          <dt>Order</dt><dd><code><!-- id --><span data-preview>Created for your wallet</span></code></dd>
+        </dl>
+      </section>
+      <section class="action">
+        <p data-preview>Your agent creates a personal invoice for the wallet you choose.</p>
+        <template id="open">
+          <p>Open your activation wallet on Solana Mainnet. Check the recipient and USDC amount shown above before approving.</p>
+          <div class="qr"><img src="${qr}" alt="Solana Pay QR code for this USDC invoice"></div>
+          <a class="button" href="${payment_link}">Pay with Solana Pay</a>
+          <p>Approve the USDC transfer once. This page updates automatically.</p>
+        </template>
+        <template id="issued">
+          <div class="verified" aria-hidden="true">✓</div>
+          <h2>Payment received</h2>
+          <p>Your agent can install and verify the license automatically. If you closed the agent, resume the same command.</p>
+          <a class="receipt" href="${explorer_link}">View transaction on Solana Explorer ↗</a>
+        </template>
+        <template id="superseded">
+          <h2>This wallet already has a license</h2>
+          <p>Use the installation where the paid order was created to retrieve the license. No payment is due here.</p>
+        </template>
+      </section>
+    </article>
+    <footer>You can close this page and reopen the same order link.</footer>
+  </main>
+</body>
+</html>

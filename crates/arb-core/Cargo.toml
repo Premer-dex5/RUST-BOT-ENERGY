@@ -1,0 +1,45 @@
+[package]
+name = "arb-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+[dependencies]
+pinocchio = {version = "=0.11.2", default-features = false,features=["cpi"]}
+solana-address = {version="=2.9.1",features=["decode","curve25519"]}
+arb-router = { path = "../../programs/arb-router", default-features = false }
+arc-swap = "1.9"
+base64 = "0.22"
+dashmap = "6.1"
+flate2 = "=1.1.11"
+futures-util = "0.3"
+helius-laserstream = { version = "=2.0.0", default-features = false }
+http-body = "1"
+httpdate = "1"
+laserstream-core-proto = { version = "=14.0.1", default-features = false, features = ["tonic", "tonic-compression"] }
+orca_whirlpools_core = { version = "=1.0.4", default-features = false }
+orca_whirlpools_macros = "=1.0.4"
+prost = "=0.14.6"
+reed-solomon-erasure = "=6.0.0"
+reqwest = { version = "=0.12.28", default-features = false, features = ["http2", "json", "rustls-tls"] }
+ruint = { version = "1.21", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "=0.10.9"
+socket2 = "=0.6.4"
+solana-pubkey = { version = "=4.4.0", features = ["curve25519", "serde"] }
+solana-address-lookup-table-interface = { version = "=4.0.0", features = ["bincode", "bytemuck"] }
+solana-compute-budget-interface = "=3.1.0"
+solana-instruction = "=4.0.0"
+solana-hash = "=4.7.0"
+solana-keypair = "=4.0.1"
+solana-message = { version = "=6.0.0", features = ["wincode"] }
+solana-signature = { version = "=3.6.0", features = ["verify"] }
+solana-signer = "=4.0.0"
+solana-system-interface = { version = "=3.3.0", features = ["bincode"] }
+solana-transaction = { version = "=6.0.0", features = ["wincode"] }
+spl-token-2022-interface = "=4.0.0"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+toml = "0.9"
+wincode = "0.6"
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std"] }

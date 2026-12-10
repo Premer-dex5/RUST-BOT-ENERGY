@@ -1,0 +1,112 @@
+/* RUST BOT ENERGY · an optical surface for the observation panel */
+:root {
+  --bg: #0c1014; --panel: rgb(18 24 29 / 92%); --raised: #1b242c;
+  --line: #354049; --rule: #2a343c; --ink: #f2f5f2; --muted: #c3ced1; --subtle: #a4b1b8;
+  --violet: #c5d6e5; --green: #94e5bd; --amber: #ebc786; --red: #ffaa9f;
+  --sans: "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
+  --mono: "Cascadia Mono",Consolas,"Liberation Mono",monospace;
+}
+body { background:var(--bg); }
+.field-mast { background: radial-gradient(ellipse at 68% 0%, #243039 0, transparent 40%), linear-gradient(132deg,#11171c 0%,#101418 50%,#0b1117 100%); }
+.energy-optics {
+  position:fixed; z-index:0; pointer-events:none; inset:0 0 auto; height:clamp(94px,15vh,160px);
+  background: url("/energy-prism.svg") center top / max(100%,865px) 100% no-repeat;
+}
+
+/* A wave of white light reaches the glass, then spreads along its spectrum. */
+.energy-refraction { display:none; }
+@media (min-width:800px) and (prefers-reduced-motion:no-preference) {
+  .energy-optics { overflow:hidden; }
+  .energy-refraction { display:block; position:absolute; width:max(100%,865px); max-width:none; height:100%; left:50%; top:0; transform:translateX(-50%); }
+  .energy-refraction g { transform-box:view-box; }
+  .energy-beam-aim, .energy-incident { transform-origin:997px 97px; }
+  .energy-fan-aim, .energy-spectrum { transform-origin:903px 111px; }
+  .energy-beam-aim { transform:rotate(var(--energy-beam-angle,0deg)); transition:transform 420ms ease-out; }
+  .energy-fan-aim { transform:rotate(var(--energy-fan-angle,0deg)); transition:transform 420ms ease-out; }
+  .energy-incident { animation:energy-beam-drift 6.4s ease-in-out infinite alternate; }
+  .energy-spectrum { animation:energy-dispersion 6.4s ease-in-out infinite alternate; }
+  .energy-wavefront { stroke-dasharray:13 100; animation:energy-inward 3.2s linear infinite; }
+  .energy-glass-light { stroke-dasharray:52 110; animation:energy-through 3.2s linear infinite; }
+  .energy-spectrum-wave { stroke-dasharray:18 103; animation:energy-outward 3.2s linear infinite; }
+  .energy-contact { animation:energy-glint 3.2s ease-out infinite; }
+  .energy-entry-glint { animation-delay:-.22s; }
+  @keyframes energy-beam-drift { from { transform:rotate(-1.1deg); } to { transform:rotate(1.6deg); } }
+  @keyframes energy-dispersion { from { transform:rotate(-1.5deg) scaleY(.63); opacity:.52; } to { transform:rotate(1.3deg) scaleY(1.2); opacity:1; } }
+  @keyframes energy-inward { 0% {stroke-dashoffset:14;opacity:0;} 8% {opacity:1;} 46% {stroke-dashoffset:-100;opacity:1;} 49%,100% {stroke-dashoffset:-101;opacity:0;} }
+  @keyframes energy-through { 0%,38% {stroke-dashoffset:55;opacity:0;} 41% {opacity:.9;} 52%,100% {stroke-dashoffset:-101;opacity:0;} }
+  @keyframes energy-outward { 0%,46% {stroke-dashoffset:20;opacity:0;} 50% {opacity:1;} 95%,100% {stroke-dashoffset:-101;opacity:0;} }
+  @keyframes energy-glint { 0%,35%,76%,100% {opacity:.18;} 50% {opacity:1;} }
+  .energy-optics[data-paused] * { animation-play-state:paused; }
+}
+
+.console { max-width:1650px; }
+.masthead {
+  overflow:visible; isolation:isolate; justify-content:space-between; gap:12px;
+  min-height:clamp(88px,13.1vh,144px); border-bottom-color:#4a5357;
+  background:linear-gradient(90deg, rgb(15 20 24 / 88%), rgb(15 20 24 / 53%) 27%, transparent 52%);
+}
+.rust-identity { padding:9px 0 11px 2px; min-width:0; }
+.identity-context { color:#b6c1ca; font-weight:550; letter-spacing:.15em; }
+.identity-context::before { width:20px;height:2px;background:linear-gradient(90deg,#cbbca6,#a8dae3); }
+.wordmark { color:#f5f5ee; font:600 clamp(28px,3.55vw,53px)/1 var(--sans); letter-spacing:-.061em; }
+.energy-word { font-weight:345; letter-spacing:-.063em; color:#d5e0e3; }
+.energy-language {
+  flex:none; position:relative; z-index:2; display:inline-flex; align-items:center;
+  gap:8px; padding:0 9px 0 11px; height:38px; min-width:105px; border:1px solid #667783;
+  border-radius:20px; color:#e4f1fa; background:#162028; box-shadow:inset 0 1px 0 #ffffff12;
+}
+.energy-language svg { width:19px; height:19px; color:#a5d6f5; flex:none; pointer-events:none; }
+.energy-language select {
+  color:inherit; font:600 13px/1 var(--sans); background:transparent; min-width:0;
+  border:0; padding:0 1px 0 0; height:100%; outline:none; cursor:pointer;
+}
+.energy-language option { color:#edf1f1; background:#18222a; }
+.energy-language:hover {border-color:#a6bdc9;}
+.energy-language:focus-within { outline:2px solid #a8d7f0; outline-offset:3px; }
+.energy-vps-label, .rust-vps-caption .energy-vps-label { color:#81c6ff; font-weight:700; letter-spacing:.10em; }
+.rust-vps-track meter::-webkit-meter-optimum-value { background:linear-gradient(90deg,#518ac1,#9bcefc); }
+.rust-vps-track meter::-moz-meter-bar {background:#80b8e4;}
+.rust-wallet-bar,.rust-vps-bar,.rust-card,.rust-kpis { box-shadow:inset 0 1px 0 #ffffff05; }
+.rust-wallet-bar { background:linear-gradient(110deg,#161e24f2,#12191ff2); }
+.rust-kpis > div:first-child dd {color:#b4d4ef;}
+.rust-grid thead th {background:#1c252c;}
+.rust-run-id {color:#a7bac5;}
+.rust-window { background:transparent; }
+.rust-grid tbody tr:hover { background:#1b252d; }
+.rust-kpis dd {font-variant-numeric:tabular-nums;}
+@media (min-width:1100px) {
+  .rust-card-head { padding-block:11px; }
+  .rust-kpis > div {padding-block:11px;}
+}
+@media (max-width:760px) {
+  .masthead {min-height:clamp(62px,10vh,83px);}
+  .energy-optics {height:80px;background-size:760px 98px;background-position:55% -8px;opacity:.82}
+  .energy-language {height:34px;padding-inline:8px;gap:4px;min-width:0;}
+}
+@media (max-width:500px) {
+  .masthead {gap:5px;min-height:57px;}
+  .wordmark {font-size:clamp(19px,5.25vw,27px);letter-spacing:-.048em;}
+  .rust-identity {padding:5px 0;gap:4px;}
+  .identity-context {font-size:8px;letter-spacing:.11em;}
+  .identity-context::before {width:12px;}
+  .energy-language {background:#16222af5;gap:3px;}
+  .energy-language svg {width:16px;height:16px;}
+  .energy-language select {font-size:12px;}
+  .energy-optics {background-size:560px 72px;background-position:45% -4px;opacity:.54;}
+}
+@media (max-height:520px) { .masthead { min-height:46px; } .energy-optics { height:54px; } }
+
+.rust-vps-bar {
+  grid-template-columns: minmax(0, .8fr) auto minmax(0, 3fr);
+}
+.rust-vps-bar > .energy-vps-label {
+  margin: 0;
+  color: #87caff;
+  font: 720 clamp(24px, 2vw, 32px)/1 var(--sans);
+  letter-spacing: -.025em;
+}
+@media (max-width: 700px) {
+  .rust-vps-bar { grid-template-columns: minmax(0, 1fr) auto; }
+  .rust-vps-bar > .energy-vps-label { font-size: 22px; }
+  .rust-vps-bar > .rust-vps-metrics { grid-column: 1 / -1; }
+}

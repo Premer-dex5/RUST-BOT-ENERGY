@@ -1,0 +1,39 @@
+:root { color-scheme: dark; font-family: Inter, "Segoe UI", sans-serif; color: #eff3fb; background: #10131a; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100svh; display: grid; place-items: center; padding: 32px 16px; }
+main { width: min(100%, 800px); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+.brand { letter-spacing: .13em; font-weight: 750; font-size: .86rem; }
+.network, .status { color: #a7ebc7; }
+.network { border: 1px solid #335347; border-radius: 2rem; padding: 5px 12px; font-size: .8rem; }
+article { display: grid; grid-template-columns: 1.15fr 1fr; overflow: hidden; border: 1px solid #353d4c; border-radius: 18px; background: #191e27; }
+section { min-width: 0; padding: clamp(20px, 4vw, 36px); }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.6rem, 3.5vw, 2.15rem); letter-spacing: -.04em; font-weight: 650; }
+.scope, dt, footer, .action p { color: #b6bfce; }
+.scope { margin: 6px 0 32px; }
+.amount { font-size: clamp(2.4rem, 5vw, 3.4rem); font-variant-numeric: tabular-nums; letter-spacing: -.06em; }
+.amount span { font-size: 1rem; letter-spacing: 0; color: #cbd4e3; }
+.status { margin-top: 6px; font-size: .9rem; }
+dl { border-top: 1px solid #39414f; padding-top: 18px; margin: 24px 0 0; }
+dt { font-size: .78rem; }
+dd { margin: 5px 0 14px; }
+dd:last-child { margin-bottom: 0; }
+code { font: .78rem/1.45 "Cascadia Code", monospace; overflow-wrap: anywhere; }
+.action { background: #202630; display: flex; flex-direction: column; justify-content: center; gap: 16px; align-items: center; text-align: center; }
+.action p { font-size: .87rem; line-height: 1.5; max-width: 32ch; }
+.qr { background: white; border-radius: 8px; width: min(100%, 210px); }
+.qr img { display: block; width: 100%; height: auto; }
+.button { background: #acf0cd; color: #0e2017; padding: 12px 18px; font-weight: 650; text-decoration: none; border-radius: 7px; }
+.button:hover { background: #c1fbdd; }
+.receipt { color: #b6eed0; text-underline-offset: .2em; }
+a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.verified { color: #a5eac5; border: 1px solid #476956; font-size: 1.8rem; border-radius: 50%; width: 52px; height: 52px; line-height: 50px; }
+footer { margin-top: 14px; font-size: .82rem; }
+@media (max-width: 590px) {
+  body { align-items: start; padding: 18px 12px; }
+  article { grid-template-columns: 1fr; }
+  .scope { margin-bottom: 12px; }
+  dl { margin-top: 14px; padding-top: 12px; }
+  .qr { width: min(100%, 185px); }
+}

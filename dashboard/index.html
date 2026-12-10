@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <title>RUST BOT ENERGY</title>
+  <link rel="stylesheet" href="/rust-observations.css">
+  <link rel="stylesheet" href="/energy.css">
+  <script defer src="/i18n.js"></script>
+  <script defer src="/rust-observations.js"></script>
+</head><body>
+<div class="field-mast" aria-hidden="true"><div class="energy-optics" aria-hidden="true">
+    <svg class="energy-refraction" viewBox="0 0 1440 210" preserveAspectRatio="xMidYMid meet" focusable="false" aria-hidden="true">
+      <defs>
+        <linearGradient id="energy-feather" x1="0" x2="1" y1="0" y2="0"><stop stop-color="white" stop-opacity="0"/><stop offset=".23" stop-color="white" stop-opacity=".12"/><stop offset=".63" stop-color="white" stop-opacity=".78"/><stop offset="1" stop-color="white"/></linearGradient>
+        <mask id="energy-exit-mask" maskUnits="userSpaceOnUse" x="332" y="0" width="582" height="210"><rect x="332" y="0" width="582" height="210" fill="url(#energy-feather)"/></mask>
+        <linearGradient id="energy-entry" gradientUnits="userSpaceOnUse" x1="997" x2="1440" y1="0" y2="0"><stop stop-color="#f8ffff"/><stop offset=".63" stop-color="#c1e4ff" stop-opacity=".8"/><stop offset="1" stop-color="#c1e4ff" stop-opacity="0"/></linearGradient>
+        <radialGradient id="energy-glint"><stop stop-color="#fff"/><stop offset=".18" stop-color="#f4faff" stop-opacity=".88"/><stop offset=".48" stop-color="#b5e3ff" stop-opacity=".32"/><stop offset="1" stop-color="#b5e3ff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <g class="energy-beam-aim"><g class="energy-incident">
+        <path d="M997 97 1440 44" fill="none" stroke="url(#energy-entry)" stroke-width="2.4"/>
+        <path class="energy-wavefront" d="M1440 44 997 97" pathLength="100" fill="none" stroke="url(#energy-entry)" stroke-width="4" stroke-linecap="round"/>
+      </g></g>
+      <g class="energy-fan-aim"><g class="energy-spectrum" mask="url(#energy-exit-mask)">
+        <g opacity=".77">
+          <path fill="#ff756a" d="M903 108.00 340 25v14Z"/>
+          <path fill="#ffa660" d="M903 108.63 340 43v14Z"/>
+          <path fill="#ffce71" d="M903 109.26 340 61v14Z"/>
+          <path fill="#c7e38b" d="M903 109.89 340 79v14Z"/>
+          <path fill="#79e3bc" d="M903 110.52 340 97v14Z"/>
+          <path fill="#77dff4" d="M903 111.15 340 115v14Z"/>
+          <path fill="#86b7ff" d="M903 111.78 340 133v14Z"/>
+          <path fill="#ad99fb" d="M903 112.41 340 151v14Z"/>
+          <path fill="#d5a5f4" d="M903 113.04 340 169v14Z"/>
+        </g>
+        <g class="energy-spectrum-wave" fill="none" stroke-width="2.4">
+          <path stroke="#ff756a" pathLength="100" d="M903 108.00 340 31"/>
+          <path stroke="#ffce71" pathLength="100" d="M903 109.26 340 67"/>
+          <path stroke="#79e3bc" pathLength="100" d="M903 110.52 340 103"/>
+          <path stroke="#86b7ff" pathLength="100" d="M903 111.78 340 139"/>
+          <path stroke="#d5a5f4" pathLength="100" d="M903 113.04 340 175"/>
+        </g>
+      </g></g>
+      <path class="energy-glass-light" d="M997 97 903 111" stroke="#f6edcc" stroke-width="2.1" pathLength="100"/>
+      <circle class="energy-contact" cx="903" cy="111" r="13" fill="url(#energy-glint)"/>
+      <circle class="energy-contact energy-entry-glint" cx="997" cy="97" r="10" fill="url(#energy-glint)"/>
+    </svg>
+  </div></div>
+<a class="skip" href="#picker" data-msg="skip">Select a window</a>
+<main class="console">
+  <header class="masthead">
+    <div class="rust-identity"><p class="identity-context" data-msg="context">Solana arbitrage</p><h1 class="wordmark">RUST BOT <span class="energy-word">ENERGY</span></h1></div>
+    <label class="energy-language">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M5 6.5c4 2.1 10 2.1 14 0M5 17.5c4-2.1 10-2.1 14 0"/></svg>
+      <select id="energy-language" aria-label="Interface language" data-aria="language">
+        <option value="en" lang="en">English</option><option value="zh" lang="zh-Hans">中文</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="fr" lang="fr">Français</option><option value="pt" lang="pt">Português</option>
+      </select>
+    </label>
+  </header>
+  <section class="rust-wallet-bar" aria-label="Wallet and session" data-aria="walletSection">
+    <div class="rust-wallet-id"><p class="metric-label" data-msg="wallet">Wallet balance</p><p id="wallet-source" class="meta" data-msg="awaitWallet">Awaiting an observation</p></div>
+    <dl class="rust-wallet-amounts"><div><dt>SOL</dt><dd id="sol">—</dd></div><div><dt>WSOL</dt><dd id="wsol">—</dd></div></dl>
+    <div class="rust-live-status"><span class="badge" id="state" role="status" data-msg="awaitJournal">Waiting for the journal</span><p class="meta" id="time"></p></div>
+  </section>
+  <section id="host-bar" class="rust-vps-bar energy-host" hidden aria-labelledby="host-heading">
+    <div class="rust-vps-caption"><div class="rust-vps-heading-line"><span class="meta" data-msg="thisServer">This dashboard server</span></div></div>
+    <h2 class="energy-vps-label" id="host-heading">VPS</h2>
+    <dl class="rust-vps-metrics">
+      <div><dt>CPU</dt><dd id="host-cpu">—</dd></div><div><dt>RAM</dt><dd id="host-ram">—</dd></div>
+      <div><dt data-msg="disk">Disk</dt><dd id="host-disk">—</dd></div><div><dt data-msg="freeSpace">Free space</dt><dd id="host-free">—</dd></div>
+    </dl>
+  </section>
+  <section id="decisions" class="rust-workbench" aria-labelledby="heading">
+    <div class="rust-window"><div class="rust-window-info"><h2 id="heading" data-msg="windowDecisions">Decisions in window</h2><p id="notice" class="meta" role="status" data-msg="loading">Loading journal…</p></div>
+      <label class="rust-picker" for="picker"><span data-msg="window">Observation window</span><select id="picker"><option value="" data-msg="latest">Latest window</option></select></label></div>
+    <div id="rust-window-content" hidden>
+      <dl class="rust-kpis">
+        <div><dt data-msg="observed">Observations</dt><dd id="count">—</dd></div>
+        <div><dt data-msg="quoted">Quoted</dt><dd id="quoted">—</dd></div>
+        <div><dt data-msg="positive">Positive after costs</dt><dd id="positive">—</dd></div>
+        <div><dt data-msg="unknown">Net uncalculated</dt><dd id="unknown">—</dd></div>
+        <div><dt id="timing-label" data-msg="latency">Latency · p50 / p95</dt><dd id="rust-latency">—</dd></div>
+        <div><dt data-msg="recentMeasures">Recent measurements</dt><dd class="spark"><canvas aria-label="Recent measurement durations" data-aria="chart" id="spark" width="180" height="28"></canvas></dd></div>
+      </dl>
+      <p class="notice" id="simulations" hidden></p>
+      <section class="rust-card rust-routes"><header class="rust-card-head"><h2 data-msg="routeStats">Route calculations</h2><span class="meta" id="slot"></span></header>
+        <table class="rust-grid rust-route-grid"><thead><tr><th data-msg="route">Route</th><th data-msg="observed">Observations</th><th data-msg="quoted">Quoted</th><th data-msg="positiveShort">Positive</th></tr></thead>
+        <tbody><tr><th data-msg="two">2 pools</th><td id="two-n">—</td><td id="two-q">—</td><td id="two-p">—</td></tr>
+        <tr><th data-msg="three">3 pools</th><td id="three-n">—</td><td id="three-q">—</td><td id="three-p">—</td></tr></tbody></table>
+      </section>
+      <section class="rust-card rust-feed"><header class="rust-card-head"><h2 data-msg="feed">Decision feed</h2><p class="meta" id="shown"></p></header>
+        <p id="empty" class="table-empty"></p>
+        <div class="rust-table-wrap" tabindex="0" role="region" aria-label="Recent decisions" data-aria="recentDecisions">
+          <table class="rust-grid rust-feed-table"><thead><tr><th id="event-time-heading" data-msg="eventTime">Observation UTC / slot</th><th data-msg="route">Route</th><th data-msg="entry">Input, SOL</th><th data-msg="quoteAmount">Quote, lamports</th><th data-msg="outcome">Outcome</th><th data-msg="status">Status</th></tr></thead>
+          <tbody id="rows"></tbody></table>
+        </div></section>
+    </div>
+  </section>
+</main></body></html>

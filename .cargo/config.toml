@@ -1,0 +1,6 @@
+[build]
+rustc-wrapper = "./scripts/load-core.py"
+rustflags = ["--cfg", "arb_release_abi_1"]
+
+[target.x86_64-unknown-linux-musl]
+linker = "musl-gcc"

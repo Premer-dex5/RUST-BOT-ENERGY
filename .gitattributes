@@ -1,0 +1,6 @@
+# Preserve distributed bytes and the signed-off SHA256SUMS across Git clients.
+* -text
+*.rlib binary
+*.gz binary
+*.zip binary
+bin/** binary

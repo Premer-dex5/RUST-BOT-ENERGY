@@ -1,0 +1,11 @@
+Solana Arb Pro compiled core · Distribution terms
+
+The publisher grants recipients permission to download the unmodified distributed core, link it with the open shell, and use the offline checks and observation modes included in that distribution. The unmodified public package may be redistributed intact with its notices.
+
+A single USDC payment at the product price shown on the individual Solana checkout grants a perpetual tier 1 license to use the distributed core's live signer for the buyer's named public payer key. The signed claim is bound to that key and carries tier = 1 and expires_at_unix = 0. No paid renewals are required. Existing activations and their original purchase terms remain in effect.
+
+The publisher's fee on trading under this license is 0%. The supplied on-chain router charges no separate protocol fee. Support for new DEXes and changes to DEX ABIs is delivered in separate core releases.
+
+Rights to the proprietary implementation are reserved. Signing credentials and live activations are personal to the purchaser. The binary license grants no permission to transfer or resell the activation, remove the license check or reverse engineer the proprietary component, except where applicable law grants a right that cannot be restricted. These terms do not limit applicable open-source rights in third-party components or the open client.
+
+The software is provided as is. Trading, operating, network and subscription costs belong to the operator. Trading returns are not guaranteed.

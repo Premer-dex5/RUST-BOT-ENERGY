@@ -1,0 +1,11 @@
+/target/
+/dist/
+/var/
+/config.toml
+/.env
+/.venv/
+license.token
+**/*keypair*.json
+**/*.prepare.*
+__pycache__/
+*.pyc

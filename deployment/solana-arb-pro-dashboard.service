@@ -1,0 +1,20 @@
+[Unit]
+Description=Rust Bot Energy read-only dashboard
+After=network.target
+
+[Service]
+Type=simple
+User=arbpro
+Group=arbpro
+WorkingDirectory=/opt/solana-arb-pro
+ExecStart=/usr/bin/python3 -I -B dashboard/serve.py --vps --port 8785 --idle-timeout 0 --journal /var/lib/solana-arb-pro/events.jsonl --live-journal /var/lib/solana-arb-pro/current/live.jsonl
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

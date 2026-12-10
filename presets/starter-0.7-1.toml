@@ -1,0 +1,61 @@
+# Copy to config.toml. The free modes work without this file.
+dry_run = true
+target_window_seconds = 3600
+license_key = ""
+
+[network]
+rpc_url_env = "SOLANA_ARB_RPC_URL"
+stream_provider = "triton"
+stream_key_env = "SOLANA_ARB_STREAM_TOKEN"
+stream_endpoint_env = "SOLANA_ARB_STREAM_ENDPOINT"
+index_refresh_seconds = 240
+blockhash_refresh_ms = 2000
+bank_refresh_ms = 4500
+pump_program_accounts_rps = 1
+
+[wallet]
+payer = ""
+alt = ""
+additional_alts = []
+keypair_path_env = "SOLANA_ARB_KEYPAIR_PATH"
+native_reserve_lamports = 50000000
+
+[routing]
+# Insert both cpi_router_program and cpi_router_elf_sha256 after selecting your own deployment.
+# cpi_router_program = "YOUR_NEW_PROGRAM_PUBKEY"
+# cpi_router_elf_sha256 = "YOUR_DEPLOYED_ELF_SHA256"
+pool_seeds = ["2AXXcN6oN9bBT5owwmTH53C7QHUXvhLeu718Kqt8rvY2", "7DFVkReyQT52W1ocZ6Xuva1QSqa6KeGuk9boGALi9C4H", "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"]
+active_pairs = []
+stablecoin_bridges_only = true
+max_active_pools = 100
+max_discovery_swap_fee_bps = 40
+min_sol_depth_lamports = 2500000000
+min_amount_in_lamports = 10000000
+min_spot_edge_bps = 1
+min_gross_profit_lamports = 45000
+max_gross_profit_lamports = 800000
+min_net_profit_lamports = 5000
+transit_haircut_bps = 0
+two_pool_excluded_mints = ["DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263","9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump"]
+max_trade_input_lamports = 50000000
+max_session_revert_loss_lamports = 150000
+
+[fees]
+priority_micro_lamports = 20000
+tip_share_bps = 3500
+min_tip_lamports = 15000
+max_tip_lamports = 150000
+
+[sender]
+provider = "jito_frankfurt"
+endpoint = "https://frankfurt.mainnet.block-engine.jito.wtf/api/v1/transactions"
+api_key_env = ""
+parallel_triton_rpc = false
+swqos_only = false
+max_hot_path_ms = 35.0
+max_shred_hot_path_ms = 15.0
+
+# Optional [shreds] requires the buyer's actual trusted UDP peer.
+# [shreds]
+# bind_addr = "YOUR_LISTEN_ADDRESS:PORT"
+# source_ip = "YOUR_AUTHORIZED_PEER_IP"

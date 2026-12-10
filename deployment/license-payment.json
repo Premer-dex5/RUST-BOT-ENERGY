@@ -1,0 +1,7 @@
+{
+  "provider": "solana-pay",
+  "network": "mainnet-beta",
+  "currency": "USDC",
+  "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "order_service": "https://rust-bot-license.tail5223b2.ts.net:8443"
+}

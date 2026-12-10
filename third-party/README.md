@@ -1,0 +1,11 @@
+# Third-party notices
+
+The [notice archive](CARGO-NOTICES.zip) contains Cargo package names, versions, authors, repositories, package license declarations, and the original notices. Unzip it and open `INDEX.json`. Each license entry references a SHA-256-named document in `texts/`. There are 372 resolved registry packages in this conservative inventory of the client, the compiled core and the verifier build. The inventory includes transitive and build-time tools. It does not assert that every listed package is linked into the final executable.
+
+The Whirlpool fixed-fee adapter uses **orca_whirlpools_core 1.0.4** and **orca_whirlpools_macros 1.0.4**. Both crates declare Apache-2.0 in their released manifests. Keep the two exact version pins when reproducing this release. The product includes the [Orca Foundation copyright notice](Orca-1.0.4-NOTICE.txt) and the [Apache License 2.0](Apache-2.0.txt). [Historical Orca repository notice](https://raw.githubusercontent.com/orca-so/whirlpools/e528dd23bb41571f92cfdb49a2f15d4fa0b01bec/LICENSE), [core crate manifest](https://docs.rs/crate/orca_whirlpools_core/1.0.4/source/Cargo.toml.orig), [macros crate manifest](https://docs.rs/crate/orca_whirlpools_macros/1.0.4/source/Cargo.toml.orig).
+
+Pinocchio 0.11.2 declares Apache-2.0. See the [upstream license](Pinocchio-LICENSE.txt). [Official repository at the reference commit](https://raw.githubusercontent.com/anza-xyz/pinocchio/b45dd2a98e3437a42140bafd98b49b78c9e76305/LICENSE).
+
+The [Linux runtime notices](LINUX-RUNTIME-NOTICES.zip) cover the Rust 1.94.1 standard library, LLVM libunwind and the static musl 1.2.5 build. The archive includes the original toolchain library notices, license texts, musl's component notices, and their source references.
+
+Provenance is recorded per package. Where a crate omits a notice in its published source archive, the inventory records the notice retrieved from the publisher’s repository at the crate’s recorded commit. For the two historical Orca crates and Pinocchio, those exact commits were unavailable. Their original manifest declarations and the identified upstream fallback notices are recorded separately. The [core distribution terms](../LICENSE-CORE.txt) apply to the seller’s own compiled code.

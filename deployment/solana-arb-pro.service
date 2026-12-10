@@ -1,0 +1,23 @@
+[Unit]
+Description=Solana Arb Pro bounded live window
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=arbpro
+Group=arbpro
+WorkingDirectory=/opt/solana-arb-pro
+EnvironmentFile=/etc/solana-arb-pro/runtime.env
+UMask=0077
+ExecStart=/bin/bash /opt/solana-arb-pro/scripts/live-window.sh
+StandardError=journal
+StateDirectory=solana-arb-pro
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
