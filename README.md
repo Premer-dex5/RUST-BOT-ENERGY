@@ -6,7 +6,7 @@
 
 **A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. A **299 USDC lifetime license for one wallet** lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
 
-**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.9/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.9) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
+**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.10/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.10) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
 
 ## Check the engine before purchase
 
@@ -14,7 +14,7 @@ Use Linux x86-64 or WSL2 x86-64 with Python 3.11 or later. Choose one of the two
 
 ### Start from the release archive
 
-Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.9/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.9/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
+Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.10/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.10/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
 
 ```bash
 sha256sum --check --strict SHA256SUMS &&

@@ -25,7 +25,7 @@
     wallet: ['Browser wallet', 'Кошелёк в браузере'],
     checking: ['Checking', 'Проверяем'],
     refresh: ['Check again', 'Проверить ещё раз'],
-    foot: ["Approve only in your wallet. A direct transfer won’t activate the license.", 'Подтверждайте платёж только в кошельке. Обычный перевод не активирует лицензию.'],
+    recipientHint: ['Approve the purchase in your wallet. Sending USDC directly to this address won’t activate your license.', 'Подтвердите покупку в своём кошельке. Прямой перевод USDC на этот адрес не активирует лицензию.'],
     ready: ['Ready', 'Готово к оплате'],
     connect: ['Connect wallet', 'Подключить кошелёк'],
     connecting: ['Connecting…', 'Подключаем…'],
