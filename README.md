@@ -6,7 +6,7 @@
 
 **A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. **Pay 299 USDC once for a lifetime license for one wallet.** The license lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
 
-**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.11/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.11) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
+**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.12/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.12) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
 
 ## Check the engine before purchase
 
@@ -14,7 +14,7 @@ Use Linux x86-64 or WSL2 x86-64 with Python 3.11 or later. Choose one of the two
 
 ### Start from the release archive
 
-Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.11/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.11/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
+Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.12/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.12/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
 
 ```bash
 sha256sum --check --strict SHA256SUMS &&
@@ -50,7 +50,9 @@ Choose a dedicated [bot wallet](LOCAL-QUICKSTART.md#wallet) in a browser extensi
 python3 scripts/pay_license.py --config config.toml --payer PUBKEY
 ```
 
-**Already licensed?** Run the same command with the original wallet. For an on-chain purchase, the client can recover the finalized license record even on a fresh installation. If your license was issued as a signed `arb1.` token, restore the original `config.toml` containing the token or the `license.token` file from your backup. The wallet address and a transfer receipt alone cannot recover that older token. [Restore an activation](SKILL.md#activation)
+**Lost your `config.toml`?** If you bought an on-chain license, run the command above with the same wallet address. The client restores your finalized license without another payment, even on a fresh installation. To recover your custom strategy and connection settings, restore a backup of your `config.toml`.
+
+**Have a legacy `arb1.` license?** Use the original wallet address. Restore either a backup of the `config.toml` that contains your signed token or a backup of `license.token`. Place `license.token` next to `config.toml` if you restore it separately. [Restore an activation](SKILL.md#activation)
 
 **Buying a new license?** Open the local checkout link printed by the command on the same computer. Check that the price is **299 USDC** and that the **Recipient** address matches `merchant` in the [published payment settings](deployment/license-payment.json). Check your activation wallet, Solana Mainnet and the SOL costs shown separately. When those details match, **you approve the payment in your own wallet**. Your agent needs only your public address for checkout.
 
