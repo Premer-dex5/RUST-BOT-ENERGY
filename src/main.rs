@@ -48,7 +48,7 @@ fn license_status() -> ExitCode {
         Err(error) => {
             let (code, status) = match error {
                 "LicensePdaNotFound" => (3, "unpaid"),
-                "MainnetNotDeployed" | "LicenseProgramInvalid" | "LicenseWrongCluster"
+                "MainnetNotDeployed" | "LicensePriceUpgradePending" | "LicenseProgramInvalid" | "LicenseWrongCluster"
                 | "LicenseRuntimeFailed" | "LicenseAlreadyConfigured" => (4, "unavailable"),
                 message if message.starts_with("LicenseRpc") => (4, "unavailable"),
                 _ => (2, "invalid"),

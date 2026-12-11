@@ -8,15 +8,18 @@ import urllib.request
 
 PROFILE = {
     "provider": "solana-program", "network": "mainnet-beta", "currency": "USDC",
-    "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "amount_atomic": 49_000_000,
+    "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", "amount_atomic": 299_000_000,
     "merchant": "DNyBUb8kpev1rHAH4nbeRUKBY3LwYePJZj1YcKNG2Dj3",
     "destination": "BufQ2xxv9J5Uk4HeNSKLBusqkN9Y6LwGZhcCbALDhuP4",
     "program": "Epkj9d6m2kvFmdAtCugaae6zdecfJxi1bbPnSwd4e1Dy",
-    "program_sha256": "48b71e321cee2644ed8e88aa071d788795ab3daf8928a19c0889bfc8a6452b4a"
+    "program_sha256": "01eaba6893486bf06aed56f54e821df215199fa1aa1d80ec13dcb33b79538fbf"
 }
 ROOT = Path(__file__).resolve().parents[1]
 PROGRAM, MINT, DEST = (PROFILE[k] for k in ("program", "mint", "destination"))
 PRICE, MERCHANT = PROFILE["amount_atomic"], PROFILE["merchant"]
+LEGACY_PRICE = 49_000_000
+LEGACY_PROGRAM_SHA256 = "48b71e321cee2644ed8e88aa071d788795ab3daf8928a19c0889bfc8a6452b4a"
+LICENSE_PRICES = (PRICE, LEGACY_PRICE)
 TOKEN = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 ATA = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
 LOADER = "BPFLoaderUpgradeab1e11111111111111111111111"
@@ -126,10 +129,10 @@ def amount(row, wallet):
     return int.from_bytes(raw[64:72], "little")
 
 
-def grant(row, payer, slot):
+def grant(row, payer, slot, accepted_prices):
     raw = data(row, PROGRAM)
     require(len(raw) == 64 and raw[:40] == b"RBELIC01" + decode(payer) and
-            raw[40:48] == struct.pack("<Q", PRICE) and raw[56:] == bytes(8)
+            int.from_bytes(raw[40:48], "little") in accepted_prices and raw[56:] == bytes(8)
             and 0 < int.from_bytes(raw[48:56], "little") <= slot and row["lamports"] > 0,
             "License record is invalid. No payment will be requested.")
     return int.from_bytes(raw[48:56], "little")
@@ -146,11 +149,16 @@ def decision(t, min_slot=0):
             and prog["data"][1] == "base64" and base64.b64decode(prog["data"][0], validate=True)
             == struct.pack("<I", 2) + decode(programdata), "License program unavailable.")
     binary = data(elf, LOADER)
-    require(binary[:4] == struct.pack("<I", 3)
-            and hashlib.sha256(binary[45:]).hexdigest() == PROFILE["program_sha256"], "Unexpected deployed code.")
+    digest = hashlib.sha256(binary[45:]).hexdigest()
+    require(binary[:4] == struct.pack("<I", 3) and digest in (PROFILE["program_sha256"], LEGACY_PROGRAM_SHA256),
+            "Unexpected deployed code.")
+    legacy_program = digest == LEGACY_PROGRAM_SHA256
     if row and row["owner"] == PROGRAM:
-        return dict(t, status="active", slot=slot, purchase_slot=grant(row, t["payer"], slot))
+        accepted_prices = (LEGACY_PRICE,) if legacy_program else LICENSE_PRICES
+        return dict(t, status="active", slot=slot, purchase_slot=grant(row, t["payer"], slot, accepted_prices))
     require(row is None or not data(row, SYSTEM), "Unexpected license address state.")
+    if legacy_program:
+        return dict(t, status="unavailable", slot=slot)
     require(owner is None or not data(owner, SYSTEM), "Expected a system wallet.")
     currency = data(mint, TOKEN)
     require(len(currency) == 82 and currency[44:46] == bytes([6,1]), "USDC mint not initialized.")
@@ -163,9 +171,9 @@ def decision(t, min_slot=0):
 def message(t, blockhash):
     keys = [t["payer"], t["source"], DEST, t["license"], MINT, SYSTEM, TOKEN, PROGRAM]
     require(len(set(keys)) == 8 and t == terms(t["payer"]), "Wrong transaction accounts.")
-    # Legacy message. One signer, one call, no arbitrary instruction data.
+    # One signer and one purchase. Opcode 2 commits the payer to this exact amount.
     return (bytes([1, 0, 4, 8]) + b"".join(map(decode, keys)) + decode(blockhash)
-            + bytes([1, 7, 7, 0, 1, 4, 2, 3, 5, 6, 1, 1]))
+            + bytes([1, 7, 7, 0, 1, 4, 2, 3, 5, 6, 9, 2]) + struct.pack("<Q", t["amount"]))
 
 
 def b64(b):
@@ -192,4 +200,4 @@ def simulate(t, wire):
     v = resp["value"]
     require(v["err"] is None and v.get("accounts") and len(v["accounts"]) == 1,
             "Simulation failed. No payment was submitted.")
-    grant(v["accounts"][0], t["payer"], resp["context"]["slot"])
+    grant(v["accounts"][0], t["payer"], resp["context"]["slot"], (PRICE,))

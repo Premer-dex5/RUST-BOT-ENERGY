@@ -9,7 +9,8 @@
   const DESTINATION = 'BufQ2xxv9J5Uk4HeNSKLBusqkN9Y6LwGZhcCbALDhuP4';
   const SYSTEM = '11111111111111111111111111111111';
   const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-  const AMOUNT = 49_000_000;
+  const AMOUNT = 299_000_000;
+  const LEGACY_AMOUNT = 49_000_000;
   const SIGN = 'solana:signTransaction', SEND = 'solana:signAndSendTransaction';
   const text = {
     title: ['Lifetime license', 'Бессрочная лицензия'],
@@ -29,7 +30,7 @@
     connect: ['Connect wallet', 'Подключить кошелёк'],
     connecting: ['Connecting…', 'Подключаем…'],
     prepare: ['Checking payment…', 'Проверяем платёж…'],
-    approve: ['Review 49 USDC in wallet', 'Подтвердить 49 USDC в кошельке'],
+    approve: ['Review {price} USDC in wallet', 'Подтвердить {price} USDC в кошельке'],
     signing: ['Confirm in wallet', 'Подтвердите в кошельке'],
     signingNote: ['Verify the amount and wallet in the extension before you approve.', 'Перед подтверждением проверьте сумму и адрес кошелька в расширении.'],
     pending: ['Confirming', 'Подтверждение'],
@@ -80,7 +81,7 @@
     document.body.dataset.tone = tone;
     $('state').textContent = t(state);
     $('message').textContent = t(info);
-    $('action').textContent = t(label);
+    $('action').textContent = t(label).replace('{price}', String(AMOUNT / 1e6));
     $('action').disabled = !task;
     action = task;
   }
@@ -105,6 +106,8 @@
     $('refresh').hidden = true;
     $('payer').textContent = invoice?.payer || '—';
     $('merchant').textContent = invoice?.merchant || '—';
+    document.querySelector('.price').hidden = phase === 'active';
+    $('price').textContent = invoice ? String(invoice.amount / 1e6) : '—';
     document.querySelector('.costs').hidden = !Number.isSafeInteger(invoice?.fee) && (phase === 'active' || phase === 'pending');
     $('deposit').textContent = sol(invoice?.deposit);
     $('fee').textContent = sol(invoice?.fee);
@@ -207,23 +210,25 @@
   const address = value => typeof value === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value);
   function checkTerms(data) {
     insist(data?.cluster === 'mainnet-beta' && data.program === PROGRAM && data.mint === MINT &&
-      data.merchant === MERCHANT && data.amount === AMOUNT && address(data.payer) && address(data.license));
+      data.merchant === MERCHANT && address(data.payer) && address(data.license));
+    insist(data.amount === AMOUNT || (['pending', 'expired'].includes(data.status) && data.amount === LEGACY_AMOUNT));
     if (invoice) insist(data.payer === invoice.payer && data.license === invoice.license);
   }
-  // Restrict the wire message to a single 0x01 purchase, with no transfer or approval appended.
+  // Only opcode 2 authorizes a purchase with an explicit little-endian u64 price.
   function checkWire(data) {
     checkTerms(data);
-    insist(data.source && address(data.source) && data.destination === DESTINATION &&
+    insist(data.status === 'ready' && data.amount === AMOUNT && address(data.source) && data.destination === DESTINATION &&
       data.deposit === invoice.deposit && data.fee === invoice.fee &&
-      typeof data.transaction === 'string' && data.transaction.length === 492);
+      typeof data.transaction === 'string' && data.transaction.length === 504);
     let bytes;
     try { bytes = Uint8Array.from(atob(data.transaction), c => c.charCodeAt(0)); }
     catch { insist(false); }
-    insist(bytes.length === 369 && bytes[0] === 1 && bytes.slice(1, 65).every(x => x === 0) &&
+    insist(bytes.length === 377 && bytes[0] === 1 && bytes.slice(1, 65).every(x => x === 0) &&
       bytes[65] === 1 && bytes[66] === 0 && bytes[67] === 4 && bytes[68] === 8);
     const keys = Array.from({length: 8}, (_, i) => base58(bytes.slice(69 + 32*i, 101 + 32*i)));
     insist(new Set(keys).size === 8 && keys[0] === data.payer && bytes[357] === 1 && keys[bytes[358]] === PROGRAM &&
-      bytes[359] === 7 && bytes[367] === 1 && bytes[368] === 1);
+      bytes[359] === 7 && bytes[367] === 9 && bytes[368] === 2 &&
+      new DataView(bytes.buffer).getBigUint64(369, true) === BigInt(AMOUNT));
     const expected = [data.payer, data.source, MINT, DESTINATION, data.license, SYSTEM, TOKEN];
     expected.forEach((value,i) => {
       const index = bytes[360+i];

@@ -13,16 +13,16 @@
 <a id="activation-cost"></a>
 ## What activation costs
 
-**A perpetual license for one wallet costs 49 USDC on Solana Mainnet**, plus network costs in native SOL. In your Wallet Standard browser extension on the machine running the client, select the same address you plan to use with the bot. If its license record already exists, the client can verify it without a second purchase. [Buy or restore](README.md#license-payment) · [License terms](LICENSE-CORE.txt)
+**A perpetual license for one wallet costs 299 USDC on Solana Mainnet**, plus network costs in native SOL. In your Wallet Standard browser extension on the machine running the client, select the same address you plan to use with the bot. If its license record already exists, the client can verify it without a second purchase. [Buy or restore](README.md#license-payment) · [License terms](LICENSE-CORE.txt)
 
 | First purchase | Example for a new record |
 |---|---:|
-| License | 49 USDC |
+| License | 299 USDC |
 | Rent-exempt deposit for the 64-byte on-chain license record | 0.0004944 SOL |
 | Network fee for one signature with no priority fee | 0.000005 SOL |
 | **Reduction in available SOL** | **0.0004994 SOL** |
 | Minimum balance to retain in the system wallet | 0.0003296 SOL |
-| **Starting wallet balance including that minimum** | **0.000829 SOL and 49 USDC** |
+| **Starting wallet balance including that minimum** | **0.000829 SOL and 299 USDC** |
 
 The wallet retains the minimum balance. The license record holds its storage deposit, and the licensing program has no instruction to refund it. This example assumes that your wallet already holds the required USDC in its token account. Before signing, check the SOL amounts that the checkout obtained from RPC. Network costs require native SOL. [Rent calculation](https://solana.com/developers/docs/rpc/http/getminimumbalanceforrentexemption) · [Fees](https://solana.com/developers/docs/core/fees)
 

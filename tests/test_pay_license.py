@@ -19,7 +19,7 @@ from pay_license import chain as c
 PAYER = "BBUu9sWGVrBKUn39WLKvGUUaZ3VAWt46AHHQr97gE5zF"
 T = c.terms(PAYER)
 BLOCK = dict(blockhash=c.encode(bytes(range(32))), lastValidBlockHeight=120)
-SNAP = dict(T, status="unpaid", sol=829000, usdc=49000000, existing=0, slot=100)
+SNAP = dict(T, status="unpaid", sol=829000, usdc=c.PRICE, existing=0, slot=100)
 
 
 def account(raw, owner=c.PROGRAM):
@@ -52,23 +52,25 @@ class Wire(unittest.TestCase):
 
     def test_one_signer_one_instruction(self):
         m = c.message(T, BLOCK["blockhash"])
-        self.assertEqual(len(m)+65, 369)
+        self.assertEqual(len(m)+65, 377)
         self.assertEqual(m[:4], bytes([1, 0, 4, 8]))
         keys = [c.encode(m[n:n+32]) for n in range(4,260,32)]
         self.assertEqual(keys, [PAYER, T["source"], c.DEST, T["license"], c.MINT, c.SYSTEM, c.TOKEN, c.PROGRAM])
         self.assertEqual(m[260:292], c.decode(BLOCK["blockhash"]))
-        self.assertEqual(m[292:], bytes([1, 7, 7, 0, 1, 4, 2, 3, 5, 6, 1, 1]))
+        self.assertEqual(m[292:304], bytes([1, 7, 7, 0, 1, 4, 2, 3, 5, 6, 9, 2]))
+        self.assertEqual(m[304:], struct.pack("<Q", 299_000_000))
 
     def test_mutated_terms(self):
         for key in T:
             self.assertRaises(c.CheckoutError, c.message, dict(T, **{key: c.SYSTEM}), BLOCK["blockhash"])
 
     def test_record_shape(self):
-        self.assertEqual(c.grant(grant(), PAYER, 100), 98)
+        for price in (299_000_000, 49_000_000):
+            self.assertEqual(c.grant(grant(price=price), PAYER, 100, c.LICENSE_PRICES), 98)
         for bad in [grant(c.MERCHANT), grant(price=c.PRICE-1), grant(slot=101), grant(slot=0),
                     dict(grant(), owner=c.SYSTEM), dict(grant(), executable=True),
                     dict(grant(), lamports=0), account(bytes(64)), account(bytes(65))]:
-            self.assertRaises(c.CheckoutError, c.grant, bad, PAYER, 100)
+            self.assertRaises(c.CheckoutError, c.grant, bad, PAYER, 100, c.LICENSE_PRICES)
 
     def test_wrong_recipient_mint_and_state(self):
         raw = c.decode(c.MINT)+c.decode(c.MERCHANT)+struct.pack("<Q", c.PRICE)+bytes(36)+b"\1"+bytes(56)
@@ -84,15 +86,42 @@ class Wire(unittest.TestCase):
                 options = rpc.call_args.args[1][1]
                 self.assertEqual((options["commitment"], options["minContextSlot"]), ("finalized",100))
 
+    def test_program_version_and_historical_grants(self):
+        programdata = c.derive([c.decode(c.PROGRAM)], c.LOADER)
+        program = dict(account(struct.pack("<I", 2) + c.decode(programdata), c.LOADER), executable=True)
+        old_image, new_image, unknown_image = b"old image", b"new image", b"unknown image"
+        def decision(image, record):
+            executable = account(struct.pack("<I", 3) + bytes(41) + image, c.LOADER)
+            dest = account(c.decode(c.MINT) + c.decode(c.MERCHANT) + bytes(44) + b"\1" + bytes(56), c.TOKEN)
+            mint = account(bytes(44) + bytes([6,1]) + bytes(36), c.TOKEN)
+            snapshot = dict(context=dict(slot=100), value=[program, executable, record, None, None, dest, mint])
+            with patch.object(c, "rpc", return_value=snapshot):
+                return c.decision(T)["status"]
+        with patch.object(c, "LEGACY_PROGRAM_SHA256", c.hashlib.sha256(old_image).hexdigest()), \
+                patch.dict(c.PROFILE, program_sha256=c.hashlib.sha256(new_image).hexdigest()):
+            self.assertEqual(decision(old_image, None), "unavailable")
+            self.assertEqual(decision(new_image, None), "unpaid")
+            for image in (old_image, new_image):
+                self.assertEqual(decision(image, grant(price=49_000_000)), "active")
+                self.assertRaises(c.CheckoutError, decision, image, grant(price=1))
+            self.assertEqual(decision(new_image, grant(price=299_000_000)), "active")
+            self.assertRaises(c.CheckoutError, decision, old_image, grant(price=299_000_000))
+            self.assertRaises(c.CheckoutError, decision, unknown_image, grant(price=49_000_000))
+            self.assertRaises(c.CheckoutError, decision, new_image + bytes(1), None)
+
     def test_simulation_must_return_matching_license(self):
-        for err, row in [(1, grant()), (None, grant(c.MERCHANT)), (None, grant(price=1))]:
+        for err, row in [(1, grant()), (None, grant(c.MERCHANT)), (None, grant(price=1)),
+                         (None, grant(price=49_000_000))]:
             result = dict(context=dict(slot=100), value=dict(err=err, accounts=[row]))
             with patch.object(c,"rpc",return_value=result):
                 self.assertRaises(c.CheckoutError, c.simulate, T, b"example")
+        result = dict(context=dict(slot=100), value=dict(err=None, accounts=[grant(price=299_000_000)]))
+        with patch.object(c, "rpc", return_value=result):
+            c.simulate(T, b"example")
 
     def test_affordability_includes_wallet_reserve(self):
-        for sol, usdc, status in [(829000,49000000,"unpaid"), (828999,49000000,"insufficient"),
-                                   (829000,48999999,"insufficient")]:
+        for sol, usdc, status in [(829000,c.PRICE,"unpaid"), (828999,c.PRICE,"insufficient"),
+                                   (829000,c.PRICE-1,"insufficient"), (829000,c.LEGACY_PRICE,"insufficient")]:
             with patch.object(c,"rpc",side_effect=[{"value":BLOCK},{"value":5000},494400,329600]):
                 row, _, _ = c.quote(T,dict(SNAP, sol=sol, usdc=usdc))
                 self.assertEqual(row["status"], status)
@@ -145,7 +174,7 @@ class Order(unittest.TestCase):
         return base64.b64decode(row["transaction"])
 
     def test_invoice_never_submits(self):
-        self.assertEqual(self.co.refresh()["amount"],49000000)
+        self.assertEqual(self.co.refresh()["amount"],299_000_000)
         self.sim.assert_not_called()
         self.assertFalse(self.journal.exists())
         self.assertEqual(self.sent, [])
@@ -161,6 +190,14 @@ class Order(unittest.TestCase):
         self.assertRaises(c.CheckoutError, self.co.refresh, prepare=True)
         self.assertFalse(self.journal.exists())
 
+    def test_old_program_blocks_new_request_before_quote(self):
+        self.state.return_value = dict(T, status="unavailable")
+        with patch.object(c, "quote") as quote:
+            self.assertEqual(self.co.refresh(prepare=True)["status"], "unavailable")
+            quote.assert_not_called()
+        self.sim.assert_not_called()
+        self.assertFalse(self.journal.exists())
+
     def test_pending_survives_restart(self):
         self.ready()
         self.assertEqual(self.reopen().refresh(prepare=True)["status"],"pending")
@@ -174,6 +211,26 @@ class Order(unittest.TestCase):
         self.assertRaises(OSError, self.co.refresh, prepare=True)
         self.assertEqual(self.reopen().pending["last"],120)
         self.sim.assert_called_once()
+
+    def test_old_pending_order_keeps_price_and_never_resubmits(self):
+        row = dict(payer=PAYER, program=c.PROGRAM, genesis=c.GENESIS, phase="pending",
+                   blockhash=BLOCK["blockhash"], last=120, fee=5000, deposit=494400)
+        pay.write_private(self.journal, json.dumps(row).encode())
+        checkout = self.reopen()
+        newer = c.message(T, BLOCK["blockhash"])
+        original = newer[:-10] + bytes([1, 1])
+        for message in (original, newer):
+            wire = c.b64(bytes([1])*65 + message)
+            state = checkout.submit(dict(payer=PAYER, signed=wire))
+            self.assertEqual((state["status"], state["amount"]), ("pending", 49_000_000))
+        self.assertEqual(checkout.refresh(prepare=True)["status"], "pending")
+        self.assertEqual(json.loads(self.journal.read_bytes()), row)
+        self.sim.assert_not_called()
+        self.assertEqual(self.sent, [])
+        self.height += 1
+        expired = checkout.refresh(force=True)
+        self.assertEqual((expired["status"], expired["amount"]), ("expired", 49_000_000))
+        self.assertEqual(checkout.refresh(force=True)["amount"], 299_000_000)
 
     def test_expiry_requires_later_finalized_height_and_account_check(self):
         self.ready()
@@ -198,7 +255,9 @@ class Order(unittest.TestCase):
 
     def test_signed_wire_must_match(self):
         raw = self.ready()
-        for bad in (raw, bytes([1])*65+raw[65:-1]+b"\0", bytes([1])*65+raw[65:]+b"\1"):
+        signed = bytes([1])*65 + raw[65:]
+        for bad in (raw, signed[:-1]+b"\1", signed+b"\1", signed[:-10]+bytes([1, 1]),
+                    signed[:-8]+struct.pack("<Q", 49_000_000)):
             self.assertRaises(c.CheckoutError,self.co.submit,dict(payer=PAYER,signed=c.b64(bad)))
         self.assertRaises(c.CheckoutError,self.co.submit,dict(payer=c.MERCHANT,signed=c.b64(raw)))
         self.assertEqual(self.sent, [])
@@ -272,6 +331,17 @@ class Order(unittest.TestCase):
             self.assertRaises(c.CheckoutError,pay.core_check,PAYER)
             result.returncode = 3
             self.assertFalse(pay.core_check(PAYER))
+
+    def test_core_check_restores_only_known_purchase_prices(self):
+        result = dict(network="mainnet-beta", status="activated", payer=PAYER, pda=T["license"],
+                      proof="finalized_pda", program=c.PROGRAM, permits_live=True)
+        for price in (49_000_000, 299_000_000, 1, 298_999_999):
+            reply = Mock(returncode=0, stdout=json.dumps(dict(result, usdc_atomic=price)).encode())
+            with patch.object(pay.subprocess, "run", return_value=reply):
+                if price in (49_000_000, 299_000_000):
+                    self.assertTrue(pay.core_check(PAYER))
+                else:
+                    self.assertRaises(c.CheckoutError, pay.core_check, PAYER)
 
     def test_mismatching_journal_rejected(self):
         self.ready()

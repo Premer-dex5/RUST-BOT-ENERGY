@@ -23,7 +23,7 @@ solana-keygen pubkey "$bot_key"
 
 The owner should make a secure backup and compare the public address shown by their extension with `solana-keygen pubkey`. Creating a file does not automatically add the address to the extension. Never upload the key file to the checkout or share it in chat. [Solana CLI](https://solana.com/developers/docs/intro/installation/solana-cli-basics)
 
-[Purchase or restore the license](README.md#license-payment) on this computer. Only a new purchase requires approval in the extension. It costs 49 USDC plus [SOL for activation](BUYER-COSTS.md#activation-cost). An ordinary USDC transfer does not create a license record.
+[Purchase or restore the license](README.md#license-payment) on this computer. Only a new purchase requires approval in the extension. It costs 299 USDC plus [SOL for activation](BUYER-COSTS.md#activation-cost). An ordinary USDC transfer does not create a license record.
 
 **Already purchased?** Run the same command with the original address. The client will check the Solana Mainnet record and restore access. For a legacy `arb1.` license, keep the original `config.toml` or `license.token`. Verify the local signer separately. Creating another address does not transfer the license.
 

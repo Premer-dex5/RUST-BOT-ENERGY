@@ -4,9 +4,9 @@
 
 ![RUST BOT ENERGY · Solana atomic arbitrage engine](dashboard/repository-header.svg)
 
-**A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. A **49 USDC lifetime license for one wallet** lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
+**A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. A **299 USDC lifetime license for one wallet** lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
 
-**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.8/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.8) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
+**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.9/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.9) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
 
 ## Check the engine before purchase
 
@@ -14,7 +14,7 @@ Use Linux x86-64 or WSL2 x86-64 with Python 3.11 or later. Choose one of the two
 
 ### Start from the release archive
 
-Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.8/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.8/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
+Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.9/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.9/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
 
 ```bash
 sha256sum --check --strict SHA256SUMS &&
@@ -50,9 +50,9 @@ Choose a dedicated [bot wallet](LOCAL-QUICKSTART.md#wallet) in a browser extensi
 python3 scripts/pay_license.py --config config.toml --payer PUBKEY
 ```
 
-**Already licensed?** The client checks Solana Mainnet and restores access without charging you again. Keep the original `config.toml` or `license.token` if you have a license issued in the earlier format. [Restore an activation](SKILL.md#activation)
+**Already licensed?** Use this release to restore a license purchased at the previous price with the same wallet. The client checks Solana Mainnet and restores access without charging you again. Keep the original `config.toml` or `license.token` if you have a license issued in the earlier format. [Restore an activation](SKILL.md#activation)
 
-**Buying a new license?** Open the local checkout link printed by the command on the same computer. Check that the price is **49 USDC** and that the **Recipient** address matches `merchant` in the [published payment settings](deployment/license-payment.json). Check your activation wallet, Solana Mainnet and the SOL costs shown separately. When those details match, **you approve the payment in your own wallet**. Your agent needs only your public address for checkout.
+**Buying a new license?** Open the local checkout link printed by the command on the same computer. Check that the price is **299 USDC** and that the **Recipient** address matches `merchant` in the [published payment settings](deployment/license-payment.json). Check your activation wallet, Solana Mainnet and the SOL costs shown separately. When those details match, **you approve the payment in your own wallet**. Your agent needs only your public address for checkout.
 
 The transaction calls the [licensing program](https://explorer.solana.com/address/Epkj9d6m2kvFmdAtCugaae6zdecfJxi1bbPnSwd4e1Dy), which transfers USDC and creates your lifetime license record in the same transaction. An ordinary USDC transfer cannot activate a license. [SOL needed for activation](BUYER-COSTS.md#activation-cost)
 

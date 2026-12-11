@@ -203,7 +203,8 @@ def core_check(payer):
         return False
     require(r.returncode == 0 and result.get("status") == "activated" and result.get("payer") == payer
             and result.get("pda") == chain.terms(payer)["license"] and result.get("proof") == "finalized_pda"
-            and result.get("program") == chain.PROGRAM and result.get("usdc_atomic") == chain.PRICE
+            and result.get("program") == chain.PROGRAM and type(result.get("usdc_atomic")) is int
+            and result["usdc_atomic"] in chain.LICENSE_PRICES
             and result.get("permits_live") is True,
             "The engine could not verify the Mainnet license. Do not send funds. Retry the same command.")
     return True
@@ -226,8 +227,11 @@ class Checkout:
                 row.get("genesis") == chain.GENESIS and row.get("phase") in ("pending", "expired", "active"),
                 "Local order state is inconsistent. Please check the license directly.")
         if row["phase"] == "pending":
+            # Journals from the original opcode-1 client did not store their fixed amount.
+            row.setdefault("amount", chain.LEGACY_PRICE)
             require(type(row.get("last")) is int and row["last"] > 0 and chain.decode(row["blockhash"])
-                    and type(row.get("fee")) is int and type(row.get("deposit")) is int,
+                    and type(row.get("fee")) is int and type(row.get("deposit")) is int
+                    and type(row["amount"]) is int and row["amount"] in chain.LICENSE_PRICES,
                     "Cannot determine the last request lifetime.")
             self.pending = row
 
@@ -256,10 +260,14 @@ class Checkout:
             return self.finish()
         if self.pending:
             if epoch["blockHeight"] <= self.pending["last"]:
-                return self.remember(dict(state, status="pending", signature=self.pending.get("signature"),
+                return self.remember(dict(state, status="pending", amount=self.pending["amount"],
+                                          signature=self.pending.get("signature"),
                                           fee=self.pending["fee"], deposit=self.pending["deposit"]))
-            self.record("expired")
-            return self.remember(dict(state, status="expired"))
+            previous_amount = self.pending["amount"]
+            self.record("expired", amount=previous_amount)
+            return self.remember(dict(state, status="expired", amount=previous_amount))
+        if state["status"] == "unavailable":
+            return self.remember(state)
         invoice, block, message = chain.quote(self.t, state)
         invoice["required_sol"] = invoice["fee"] + invoice["deposit"] + invoice["reserve"]
         if not prepare or invoice["status"] != "unpaid":
@@ -272,7 +280,7 @@ class Checkout:
         raw = bytes([1]) + bytes(64) + message
         chain.simulate(self.t, raw)
         self.record("pending", blockhash=block["blockhash"], last=block["lastValidBlockHeight"],
-                    fee=invoice["fee"], deposit=invoice["deposit"])
+                    fee=invoice["fee"], deposit=invoice["deposit"], amount=invoice["amount"])
         return dict(invoice, status="ready", transaction=chain.b64(raw))
 
     def remember(self, state):
@@ -283,7 +291,7 @@ class Checkout:
     def submit(self, body):
         require(body.get("payer") == self.payer, "Wrong payer.")
         state = self.refresh(force=True)
-        if state["status"] != "pending" or self.pending.get("signature"):
+        if state["status"] != "pending" or self.pending.get("signature") or self.pending["amount"] != chain.PRICE:
             return state
         wire = None
         if set(body) == {"payer","signed"}:
@@ -298,7 +306,7 @@ class Checkout:
             signature = body["signature"]
         pending = self.pending
         self.record("pending", blockhash=pending["blockhash"], last=pending["last"],
-                    fee=pending["fee"], deposit=pending["deposit"], signature=signature)
+                    fee=pending["fee"], deposit=pending["deposit"], amount=pending["amount"], signature=signature)
         # signAndSend wallets already published. A signature is only a hint, never a grant.
         if wire is not None:
             result = chain.rpc("sendTransaction", [chain.b64(wire),
