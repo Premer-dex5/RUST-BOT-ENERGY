@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline client contract tests. Real transfers and hosted orders are outside this suite."""
 import contextlib
+from email.message import Message
+from html import escape
 from http.client import RemoteDisconnected
 import io
 import json
@@ -20,17 +22,37 @@ PAYER = "So11111111111111111111111111111111111111112"
 ORDER_ID = "test0000000000000000000000000000"
 
 
+FETCH_INVOICE = pay.fetch_invoice
+
+
+def invoice_page(payer, merchant, amount="49", *, order_id=ORDER_ID, status="Awaiting finalized Mainnet payment",
+                 button=True, reference=None):
+    query = pay.urllib.parse.urlencode({"amount": amount, "spl-token": pay.USDC_MINT})
+    if reference:
+        query += "&reference=" + reference
+    link = f'<a class="button" href="{escape(f"solana:{merchant}?{query}")}">Pay with Solana Pay</a>' if button else ""
+    return (f'<div class="amount">{amount} <span>USDC</span></div><div class="status" role="status">{status}</div>'
+            f'<dl><dt>Activation wallet</dt><dd><code>{payer}</code></dd>'
+            f'<dt>Payment recipient</dt><dd><code>{merchant}</code></dd><dt>Order</dt><dd><code>{order_id}</code></dd></dl>'
+            + link)
+
+
 class CheckoutTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.config = self.root / "config.toml"
-        self.origin = pay.service_origin()
+        self.profile = pay.checkout_profile()
+        self.origin = self.profile["order_service"]
         self.page = self.origin + "/order/" + ORDER_ID
         self.mock_order = (201, {"order_id": ORDER_ID, "status": "open", "url": self.page,
                                  "payment_policy": "activation-wallet-v1", "network": "mainnet-beta",
                                  "currency": "USDC", "mint": pay.USDC_MINT})
+        self.body = invoice_page(PAYER, self.profile["merchant"])
+        fetch = mock.patch.object(pay, "fetch_invoice", return_value=self.body)
+        self.fetch = fetch.start()
+        self.addCleanup(fetch.stop)
         env = mock.patch.dict(os.environ, {"HOME": str(self.root / "home"), "XDG_DATA_HOME": "",
                                           "XDG_STATE_HOME": str(self.root / "state")})
         env.start()
@@ -116,14 +138,14 @@ class CheckoutTest(unittest.TestCase):
         with pay.locked_state(PAYER) as (receipt, owns_lock):
             self.assertTrue(owns_lock)
             state = pay.order_state(receipt, PAYER, self.origin)
+            state["invoice"] = {"amount_atomic": 49_000_000, "merchant": self.profile["merchant"], "payment_mode": "v4"}
             state["order_id"] = ORDER_ID
             pay.write_private(receipt, json.dumps(state).encode())
-            with mock.patch.object(pay, "post") as http, mock.patch.object(pay, "read_invitation") as secret:
+            with mock.patch.object(pay, "post") as http:
                 with mock.patch.object(pay, "write_private") as write, contextlib.redirect_stdout(io.StringIO()) as out:
                     pay.run(self.config, PAYER)
                 self.assertEqual(out.getvalue().splitlines(), [self.page])
                 write.assert_not_called()
-                secret.assert_not_called()
                 http.assert_not_called()
             self.assertFalse(self.config.exists())
 
@@ -164,103 +186,164 @@ class CheckoutTest(unittest.TestCase):
                 pay.run(self.config, PAYER)
         self.assertEqual(out.getvalue(), "")
 
-    def test_invitation_used_once_for_new_order_then_only_the_local_receipt_is_needed(self):
-        invitation = "a" * 43
-        invite_file = self.root / "invitation"
-        invite_file.write_text(self.origin + "/invite#" + invitation + "\n")
-        invite_file.chmod(0o600)
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            with mock.patch.object(pay, "post", side_effect=[(401, {}), self.mock_order, KeyboardInterrupt]) as http:
-                with self.assertRaises(KeyboardInterrupt):
-                    pay.run(self.config, PAYER, invite_file)
-        self.assertEqual(http.call_args_list[1].kwargs, {"invitation": invitation})
-        self.assertFalse(http.call_args_list[0].kwargs)
-        self.assertFalse(http.call_args_list[2].kwargs)
+    def test_public_order_uses_only_wallet_and_private_receipt(self):
+        with mock.patch.object(pay, "post", side_effect=[self.mock_order, KeyboardInterrupt]) as http:
+            with self.assertRaises(KeyboardInterrupt), contextlib.redirect_stdout(io.StringIO()) as out:
+                pay.run(self.config, PAYER)
         self.assertEqual(out.getvalue().splitlines(), [self.page])
-        receipt = next((self.root / "state").rglob("order.json"))
-        self.assertNotIn(invitation, receipt.read_text())
-        invite_file.unlink()
-        with mock.patch.object(pay, "read_invitation") as secret, contextlib.redirect_stdout(io.StringIO()):
-            with mock.patch.object(pay, "post", side_effect=[self.mock_order, KeyboardInterrupt]):
-                with self.assertRaises(KeyboardInterrupt):
-                    pay.run(self.config, PAYER, invite_file)
-            secret.assert_not_called()
+        self.assertEqual(http.call_count, 2)
+        for call in http.call_args_list:
+            self.assertEqual(set(call.args[2]), {"payer", "receipt"})
+            self.assertFalse(call.kwargs)
+        state = json.loads(next((self.root / "state").rglob("order.json")).read_bytes())
+        self.assertEqual(state["invoice"]["amount_atomic"], 49_000_000)
+        self.assertEqual(state["invoice"]["payment_mode"], "v4")
+        self.fetch.assert_called_once_with(self.page)
 
-    def test_provisioned_invitation_opens_new_order_without_a_prompt(self):
-        default = Path.home() / ".local/share/rust-bot-energy/invitations/buyer-mainnet.txt"
-        default.parent.mkdir(parents=True)
-        default.write_text(self.origin + "/invite#" + "d" * 43)
-        default.chmod(0o600)
-        with mock.patch.object(pay, "post", side_effect=[(401, {}), self.mock_order, KeyboardInterrupt]) as http:
-            with mock.patch.object(pay.getpass, "getpass") as prompt, contextlib.redirect_stdout(io.StringIO()) as out:
-                with self.assertRaises(KeyboardInterrupt):
-                    pay.run(self.config, PAYER)
-                prompt.assert_not_called()
-        self.assertEqual(http.call_args_list[1].kwargs, {"invitation": "d" * 43})
-        self.assertEqual(out.getvalue().splitlines(), [self.page])
-
-    def test_only_absolute_xdg_data_home_overrides_home(self):
-        relative = Path("rust-bot-energy/invitations/buyer-mainnet.txt")
-        xdg = self.root / "custom-data"
-        for base, token in [(Path.home() / ".local/share", "h" * 43), (xdg, "x" * 43)]:
-            path = base / relative
-            path.parent.mkdir(parents=True)
-            path.write_text(self.origin + "/invite#" + token)
-            path.chmod(0o600)
-        for data_home, token in [("relative/path", "h" * 43), (str(xdg), "x" * 43)]:
-            with self.subTest(data_home=data_home), mock.patch.dict(os.environ, {"XDG_DATA_HOME": data_home}):
-                with mock.patch.object(pay.getpass, "getpass", side_effect=AssertionError("unexpected prompt")):
-                    self.assertEqual(pay.read_invitation(self.origin, None), token)
-
-    def test_explicit_invitation_takes_precedence_even_if_missing(self):
-        default = Path.home() / ".local/share/rust-bot-energy/invitations/buyer-mainnet.txt"
-        default.parent.mkdir(parents=True)
-        default.write_text(self.origin + "/invite#" + "a" * 43)
-        default.chmod(0o600)
-        explicit = self.root / "override"
-        with mock.patch.object(pay.getpass, "getpass") as prompt:
-            with self.assertRaisesRegex(pay.CheckoutError, "--invite-file"):
-                pay.read_invitation(self.origin, explicit)
-            explicit.write_text(self.origin + "/invite#" + "e" * 43)
-            explicit.chmod(0o600)
-            self.assertEqual(pay.read_invitation(self.origin, explicit), "e" * 43)
-            prompt.assert_not_called()
-
-    def test_only_absent_default_invitation_prompts(self):
-        default = Path.home() / ".local/share/rust-bot-energy/invitations/buyer-mainnet.txt"
-        value = self.origin + "/invite#" + "c" * 43
-        with mock.patch.object(pay.getpass, "getpass", return_value=value) as prompt:
-            self.assertEqual(pay.read_invitation(self.origin, None), "c" * 43)
-            prompt.assert_called_once()
-            prompt.reset_mock()
-            default.parent.mkdir(parents=True)
-            default.write_text(value)
-            default.chmod(0o644)
-            with self.assertRaises(pay.CheckoutError):
-                pay.read_invitation(self.origin, None)
-            default.chmod(0o600)
-            default.write_text("invalid")
-            with self.assertRaises(pay.CheckoutError):
-                pay.read_invitation(self.origin, None)
-            target = default.rename(self.root / "other-invitation")
-            target.write_text(value)
-            default.symlink_to(target)
-            with self.assertRaises(OSError):
-                pay.read_invitation(self.origin, None)
-            prompt.assert_not_called()
-
-    def test_public_or_foreign_invitation_fails_without_exposing_a_link_or_credential(self):
-        invite_file = self.root / "invitation"
-        for mode, origin in [(0o644, self.origin), (0o600, "https://example.invalid")]:
-            with self.subTest(mode=mode, origin=origin):
-                invite_file.write_text(origin + "/invite#" + "b" * 43)
-                invite_file.chmod(mode)
-                with mock.patch.object(pay, "post", return_value=(401, {})) as http, contextlib.redirect_stdout(io.StringIO()) as out:
+    def test_rejects_explicit_incompatible_modes_and_mismatched_metadata(self):
+        for change in (
+            {"amount_atomic": 20_000}, {"amount_atomic": True}, {"amount_atomic": "49000000"},
+            {"payer": self.profile["merchant"]}, {"merchant": PAYER}, {"checkout_kind": "public"}, {"checkout_kind": "other"},
+        ):
+            with self.subTest(change=change):
+                order = (201, {**self.mock_order[1], **change})
+                with mock.patch.object(pay, "post", return_value=order) as http, contextlib.redirect_stdout(io.StringIO()) as out:
                     with self.assertRaises(pay.CheckoutError):
-                        pay.run(self.config, PAYER, invite_file)
-                self.assertEqual(http.call_count, 1)
-                self.assertFalse(http.call_args.kwargs)
+                        pay.run(self.config, PAYER)
                 self.assertEqual(out.getvalue(), "")
+                self.assertEqual(http.call_count, 1)
+
+    def test_fresh_invoice_checks_the_displayed_terms_and_payment_button(self):
+        merchant = self.profile["merchant"]
+        for page in (
+            invoice_page(PAYER, merchant, "0.02"), invoice_page(PAYER, merchant, "49.0000001"),
+            invoice_page(PAYER, merchant, "49e0"), invoice_page(merchant, merchant), invoice_page(PAYER, PAYER),
+            invoice_page(PAYER, merchant, order_id="A" * 32),
+            self.body.replace("<span>USDC</span>", "<span>SOL</span>"),
+            self.body + '<div class="amount">500 <span>USDC</span></div>',
+            self.body.replace("solana:" + merchant, "solana:" + PAYER),
+            self.body.replace("amount=49", "amount=900"), self.body.replace(pay.USDC_MINT, PAYER),
+            self.body.replace("amount=49", "amount=49&amp;amount=900"), "<h1>Checkout preview</h1>",
+        ):
+            with self.subTest(html=page[:32]):
+                self.fetch.return_value = page
+                with mock.patch.object(pay, "post", return_value=self.mock_order) as http, contextlib.redirect_stdout(io.StringIO()) as out:
+                    with self.assertRaises(pay.CheckoutError):
+                        pay.run(self.config, PAYER)
+                self.assertEqual(out.getvalue(), "")
+                self.assertEqual(http.call_count, 1)
+
+    def test_standard_transfer_does_not_depend_on_reference_or_payment_button(self):
+        for button, reference in [(False, None), (True, None), (True, "SysvarC1ock11111111111111111111111111111111")]:
+            with self.subTest(button=button, reference=reference):
+                self.fetch.return_value = invoice_page(PAYER, self.profile["merchant"], button=button, reference=reference)
+                with mock.patch.object(pay, "post", side_effect=[self.mock_order, KeyboardInterrupt]):
+                    with self.assertRaises(KeyboardInterrupt), contextlib.redirect_stdout(io.StringIO()) as out:
+                        pay.run(self.config, PAYER)
+                self.assertEqual(out.getvalue().splitlines(), [self.page])
+
+    def test_saved_v4_receipt_resumes_its_saved_price_and_pins_terms(self):
+        with pay.locked_state(PAYER) as (path, _):
+            record = pay.order_state(path, PAYER, self.origin)
+            del record["public_checkout"]  # receipt written by the previous checkout
+            record["order_id"] = ORDER_ID
+            pay.write_private(path, json.dumps(record).encode())
+        self.fetch.return_value = invoice_page(PAYER, self.profile["merchant"], "0.02")
+        with mock.patch.object(pay, "post", side_effect=[self.mock_order, KeyboardInterrupt]):
+            with self.assertRaises(KeyboardInterrupt), contextlib.redirect_stdout(io.StringIO()) as out:
+                pay.run(self.config, PAYER)
+        self.assertEqual(out.getvalue().splitlines(), [self.page])
+        self.assertEqual(json.loads(path.read_bytes())["invoice"]["amount_atomic"], 20_000)
+        self.fetch.return_value = self.body
+        with mock.patch.object(pay, "post", return_value=self.mock_order):
+            with self.assertRaisesRegex(pay.CheckoutError, "saved invoice terms changed"), contextlib.redirect_stdout(io.StringIO()) as out:
+                pay.run(self.config, PAYER)
+        self.assertEqual(out.getvalue(), "")
+
+    def test_hosted_page_url_content_and_size(self):
+        for url, content_type, status, body, valid in (
+            (self.page, "text/html", 200, self.body.encode(), True),
+            ("https://other.invalid/order/" + ORDER_ID, "text/html", 200, self.body.encode(), False),
+            (self.page, "text/html", 302, self.body.encode(), False),
+            (self.page, "application/json", 200, self.body.encode(), False),
+            (self.page, "text/html", 200, b"." * (256 * 1024 + 1), False),
+        ):
+            response = io.BytesIO(body)
+            response.geturl = lambda: url
+            response.headers = Message()
+            response.headers["Content-Type"] = content_type
+            response.status = status
+            with mock.patch.object(pay.HTTP, "open", return_value=response) as http:
+                if valid:
+                    self.assertEqual(FETCH_INVOICE(self.page), self.body)
+                else:
+                    with self.assertRaises(pay.CheckoutError):
+                        FETCH_INVOICE(self.page)
+                request = http.call_args.args[0]
+                self.assertEqual(request.get_method(), "GET")
+                self.assertEqual(request.full_url, self.page)
+                self.assertFalse(request.has_header("Authorization"))
+                self.assertIsNone(request.data)
+
+    def test_rotated_catalog_price_does_not_change_an_already_checked_public_invoice(self):
+        with mock.patch.object(pay, "post", side_effect=[self.mock_order, KeyboardInterrupt]):
+            with self.assertRaises(KeyboardInterrupt), contextlib.redirect_stdout(io.StringIO()):
+                pay.run(self.config, PAYER)
+        later = {**self.profile, "amount_atomic": self.profile["amount_atomic"] + 1}
+        with mock.patch.object(pay, "checkout_profile", return_value=later):
+            with mock.patch.object(pay, "post", side_effect=[self.mock_order, KeyboardInterrupt]):
+                with self.assertRaises(KeyboardInterrupt), contextlib.redirect_stdout(io.StringIO()) as out:
+                    pay.run(self.config, PAYER)
+        self.assertEqual(out.getvalue().splitlines(), [self.page])
+
+    def test_paid_order_goes_directly_to_claim_without_another_payment_prompt(self):
+        order = (200, {**self.mock_order[1], "status": "issued"})
+        claim = (200, {"order_id": ORDER_ID, "payer": PAYER, "status": "issued", "token": "test-issued"})
+        with mock.patch.object(pay, "post", side_effect=[order, claim]), mock.patch.object(pay, "activate") as activate:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                pay.run(self.config, PAYER)
+        self.assertEqual(out.getvalue(), "")
+        activate.assert_called_once_with(self.config, PAYER, "test-issued")
+        self.fetch.assert_not_called()
+
+    def test_payment_finalizing_between_api_and_page_skips_the_payment_prompt(self):
+        self.fetch.return_value = invoice_page(PAYER, self.profile["merchant"], "0.02",
+                                               status="Payment confirmed. Your license is ready.", button=False)
+        claim = (200, {"order_id": ORDER_ID, "payer": PAYER, "status": "issued", "token": "test-issued"})
+        with mock.patch.object(pay, "post", side_effect=[self.mock_order, claim]), mock.patch.object(pay, "activate") as activate:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                pay.run(self.config, PAYER)
+        self.assertEqual(out.getvalue(), "")
+        activate.assert_called_once_with(self.config, PAYER, "test-issued")
+
+    def test_activated_installation_verifies_locally_without_checkout(self):
+        pay.init_config(self.config, PAYER)
+        self.config.write_bytes(pay.with_license(self.config.read_bytes(), PAYER, "test-existing"))
+        with mock.patch.object(pay, "verify") as verify, mock.patch.object(pay, "post") as http:
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                pay.run(self.config, PAYER)
+        verify.assert_called_once_with("test-existing", PAYER)
+        http.assert_not_called()
+        self.assertIn("already has a verified license", out.getvalue())
+
+    def test_public_checkout_denials_do_not_expose_a_payable_link(self):
+        for code in (401, 403, 409, 410):
+            exc = pay.urllib.error.HTTPError(self.origin, code, "denied", {}, io.BytesIO(b"{}"))
+            with mock.patch.object(pay.HTTP, "open", side_effect=exc) as http:
+                with self.assertRaisesRegex(pay.CheckoutError, "Do not pay again"), contextlib.redirect_stdout(io.StringIO()) as out:
+                    pay.run(self.config, PAYER)
+            self.assertEqual(http.call_count, 1)
+            self.assertEqual(out.getvalue(), "")
+
+    def test_paid_on_another_installation_has_no_new_order_or_claim(self):
+        body = io.BytesIO(json.dumps({"error": "This wallet already has a paid license. Restore the original receipt."}).encode())
+        error = pay.urllib.error.HTTPError(self.origin, 409, "conflict", {}, body)
+        with mock.patch.object(pay.HTTP, "open", side_effect=error) as http, contextlib.redirect_stdout(io.StringIO()) as out:
+            with self.assertRaisesRegex(pay.CheckoutError, r"already has a paid license\. Do not pay again"):
+                pay.run(self.config, PAYER)
+        self.assertEqual(http.call_count, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertFalse((self.root / "license.token").exists())
 
     def test_wrong_cluster_or_asset_fails_before_printing_invoice(self):
         for field in ("network", "currency", "mint"):
@@ -271,14 +354,15 @@ class CheckoutTest(unittest.TestCase):
                         pay.run(self.config, PAYER)
                 self.assertEqual(out.getvalue(), "")
 
-    def test_lost_order_is_not_recreated_with_another_invitation(self):
+    def test_closed_order_is_not_recreated(self):
         with mock.patch.object(pay, "post", side_effect=[self.mock_order, KeyboardInterrupt]):
             with self.assertRaises(KeyboardInterrupt), contextlib.redirect_stdout(io.StringIO()):
                 pay.run(self.config, PAYER)
-        with mock.patch.object(pay, "post", return_value=(401, {})), mock.patch.object(pay, "read_invitation") as secret:
+        with mock.patch.object(pay, "post", return_value=(401, {})) as http, contextlib.redirect_stdout(io.StringIO()) as out:
             with self.assertRaisesRegex(pay.CheckoutError, "Do not pay again"):
                 pay.run(self.config, PAYER)
-            secret.assert_not_called()
+        self.assertEqual(http.call_count, 1)
+        self.assertEqual(out.getvalue(), "")
 
     def test_wrong_address_returned_by_service_leaves_invoice_inactive(self):
         claim = (200, {"order_id": ORDER_ID, "payer": "another", "token": "invalid"})
