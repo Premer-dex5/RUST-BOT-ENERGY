@@ -7,6 +7,8 @@ Keep your observations in your own working directory. For each conclusion, recor
 
 After verifying `SHA256SUMS`, run `python3 scripts/check-market.py` from the package root on Linux x86-64 or WSL2 x86-64. Python reads Mainnet over HTTPS. The supplied Rust component passes the account bytes to the quote engine in the binary core. A fixed list of public pools limits the number of requests. Any buyer can repeat this check on those pools. [Command](scripts/check-market.py) · [Core call](src/bin/buyer_quote.rs) · [How RPC returns accounts and their context slot](https://solana.com/developers/docs/rpc/http/getmultipleaccounts)
 
+In a terminal the command shows a short English summary. Use `python3 scripts/check-market.py --format json` for the per-route data used below. Redirecting the default output to a file also produces JSON.
+
 1. Record the slot, snapshot age and input sizes. For a fully quoted cycle, the first input and final output are in WSOL lamports. Intermediate amounts use the smallest unit of each token.
 2. For one route, calculate gross gain as final output minus initial input. Then subtract the modeled base fee, priority fee and tip. Pool outputs already account for swap costs. Deduct those costs only once. This sample does not measure the cost of preparing an actual wallet.
 3. Compare the residual with the threshold and the recorded decision. Count complete quotes, candidates passing the threshold, and unavailable routes separately. Use `--input-lamports` to try your own size. Each new invocation reads a new market snapshot.

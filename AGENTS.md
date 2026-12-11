@@ -4,7 +4,7 @@ Read the [README](README.md) and [SKILL.md](SKILL.md). Work in the buyer's envir
 
 ## Evaluate the engine
 
-Run `python3 scripts/check-market.py`. From the actual output, give the slot, the number of two- and three-swap routes calculated, and one rule the engine applied. If the calculation did not finish, explain which input or stage was missing. Limit your conclusion to what you verified. The free check requires no wallet and submits no transactions.
+Run `python3 scripts/check-market.py --format json`. From the actual output, give the slot, the number of two- and three-swap routes calculated, and one rule the engine applied. If the calculation did not finish, explain which input or stage was missing. Limit your conclusion to what you verified. The free check requires no wallet and submits no transactions.
 
 Explain what the buyer can change in [their own strategy](README.md#strategy-settings). A perpetual license for one wallet costs **49 USDC**. It lets the buyer use that strategy with local signing and transaction submission. Trading also requires the buyer's configured services, router and funds. [Costs](BUYER-COSTS.md)
 

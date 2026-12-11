@@ -6,7 +6,7 @@
 
 **A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. A **49 USDC lifetime license for one wallet** lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
 
-**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.6/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.6) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
+**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.7/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.7) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
 
 ## Check the engine before purchase
 
@@ -14,7 +14,7 @@ Use Linux x86-64 or WSL2 x86-64 with Python 3.11 or later. Choose one of the two
 
 ### Start from the release archive
 
-Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.6/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.6/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
+Download the [archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.7/solana-arb-pro-release.tar.gz) and its [SHA256SUMS](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.7/SHA256SUMS) into the same empty directory. Open a terminal there. This verifies the download, extracts it, verifies its contents and runs the check.
 
 ```bash
 sha256sum --check --strict SHA256SUMS &&
@@ -37,7 +37,7 @@ cd RUST-BOT-ENERGY
 python3 scripts/check-market.py
 ```
 
-The command reads a finalized snapshot of four Raydium and Orca pools from a public Mainnet RPC and passes it to the local quote engine. The output shows the slot, pools, amount at each swap and the rule that accepted or rejected the route. This check requires no wallet and sends no transactions. Building, signing and executing trades are separate steps. [Verification guide](VERIFICATION.md#market-check) · [Quote entry point](src/bin/buyer_quote.rs) · [Engine design](ENGINE.md)
+The command reads a finalized snapshot of four Raydium and Orca pools from a public Mainnet RPC and passes it to the local quote engine. In a terminal, the English summary shows the slot, available pools, and how many two- and three-swap routes were calculated. Under each swap count it explains which routes passed, were rejected or could not be quoted. Use `--format json` for the full agent report with per-swap amounts. Piping or redirecting the default output also gives JSON. Use `--format summary` to capture the short report. This check requires no wallet and sends no transactions. Building, signing and executing trades are separate steps. [Verification guide](VERIFICATION.md#market-check) · [Quote entry point](src/bin/buyer_quote.rs) · [Engine design](ENGINE.md)
 
 <a id="license-payment"></a>
 ## Buy or restore a license

@@ -3,6 +3,7 @@
 import argparse
 import base64
 import binascii
+from collections import Counter
 import http.client
 import json
 import os
@@ -220,8 +221,31 @@ def check(rpc, options):
     raise CheckError(f"account dependencies kept changing across {MAX_BANK_READS} finalized reads")
 
 
+def print_summary(result):
+    minimum = result["cost_model"]["min_net_lamports"]
+    explanations = {
+        "NET_MEETS_MINIMUM": f"passed: net after modeled costs was positive and met the {minimum:,}-lamport minimum.",
+        "GROSS_NONPOSITIVE": "rejected: swap output did not exceed input before costs.",
+        "COSTS_CONSUME_GROSS": "rejected: modeled costs used up the gain from the swaps.",
+        "NET_BELOW_MINIMUM": f"rejected: positive net was below the {minimum:,}-lamport minimum.",
+        "QUOTE_UNAVAILABLE": "unavailable: the engine could not quote every swap.",
+    }
+    print(f"Finalized Solana Mainnet slot {result['slot']} | "
+          f"Pools available: {result['pools_available']}/{result['pools_requested']}")
+    for swaps in (2, 3):
+        print(f"{swaps}-swap routes: {result['quoted_by_legs'][str(swaps)]} calculated")
+        reasons = Counter(route["reason"] for route in result["routes"] if len(route["legs"]) == swaps)
+        for reason, count in reasons.most_common():
+            print(f"  {count} {explanations.get(reason, reason)}")
+    if result["status"] == "no_complete_quotes":
+        print("No complete quotes were available.")
+    print(f"Transactions submitted: {result['submitted']} (read-only check).")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+    parser.add_argument("--format", choices=("auto", "summary", "json"), default="auto",
+                        help="auto prints an English summary in a terminal and JSON when piped or redirected")
     for flag, default, meaning in (
         ("input", 10_000_000, "WSOL input per closed route"),
         ("base-fee", 5_000, "modeled base network fee"),
@@ -231,18 +255,26 @@ def main():
     ):
         parser.add_argument(f"--{flag}-lamports", type=integer, default=default, help=meaning)
     options = vars(parser.parse_args())
+    output_format = options.pop("format")
+    summary = output_format == "summary" or (output_format == "auto" and sys.stdout.isatty())
     options["amount_in_lamports"] = options.pop("input_lamports")
     if not options["amount_in_lamports"]:
         parser.error("--input-lamports must be positive")
     try:
         result = check(PublicRpc(os.environ.get("ARB_PROBE_RPC_URL", PUBLIC_RPC)), options)
     except CheckError as error:
-        print(json.dumps({"status": "unavailable", "error": str(error), "submitted": 0}), file=sys.stderr)
+        if summary:
+            print(f"Market check unavailable: {error}", file=sys.stderr)
+        else:
+            print(json.dumps({"status": "unavailable", "error": str(error), "submitted": 0}), file=sys.stderr)
         return 2
     success = result["quotes_calculated"] > 0
     if not success:
         result["status"] = "no_complete_quotes"
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    if summary:
+        print_summary(result)
+    else:
+        print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if success else 2
 
 

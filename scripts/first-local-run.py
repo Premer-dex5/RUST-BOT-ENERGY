@@ -110,7 +110,7 @@ def local_signer(path, licensed_payer, expected_payer, keygen):
 
 def market_trial(report, size, env):
     result = run(report, f"market-{size}", [sys.executable, "-I", "-B", ROOT / "scripts/check-market.py",
-                                           "--input-lamports", str(size)], env=env, timeout=90)
+                                           "--format", "json", "--input-lamports", str(size)], env=env, timeout=90)
     try:
         data = json.loads(result["stdout"] or result["stderr"])
     except ValueError:

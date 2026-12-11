@@ -13,7 +13,7 @@ description: Helps a buyer verify route calculations, activate or recover a Sola
 On x86-64 Linux or x86-64 WSL2 with Python 3.11+, run this command from the package root.
 
 ```bash
-python3 scripts/check-market.py
+python3 scripts/check-market.py --format json
 ```
 
 Explain the actual output in your own words. Give the slot from `slot` and the number of cycles calculated for each swap count from `quoted_by_legs`. Pick one route in `routes[].legs` and show its pools, amounts, and the rule that determined its outcome. If the engine calculated routes and applied the rules, say so even if none qualified. For `unavailable` or `no_complete_quotes`, identify the stage that stopped. Check `submitted` and limit your conclusion to the stages you verified. [Free check](scripts/check-market.py) · [Quote calculation and selection](src/bin/buyer_quote.rs)
