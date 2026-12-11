@@ -121,29 +121,29 @@ class EngineStages:
         row={"session":f"engine-{self.generation}-{self.latest_started}","window":f"Live · {self.latest_started}",
              "mode":"live","kind":"status","unix_ms":stamp,"slot":e.get("slot")}
         if stage=="LIVE_STREAM_STARTED":
-            row.update(kind="start",status="Поток подключён")
+            row.update(kind="start",status="Stream connected")
         elif stage=="ENGINE_STOPPED":
-            row.update(kind="end",status="Окно завершено · "+str(e.get("reason","")))
+            row.update(kind="end",status="Window finished · "+str(e.get("reason","")))
         elif stage=="ENGINE_TELEMETRY":
             wallet=e.get("wallet") or {}
             row.update(slot=e.get("latest_account_slot"),sol_lamports=wallet.get("sol_lamports"),
-                       wsol_lamports=wallet.get("wsol_lamports"),status="Поступает телеметрия")
+                       wsol_lamports=wallet.get("wsol_lamports"),status="Receiving telemetry")
         elif stage=="POST":
             row.update(kind="decision",_signature=e.get("signature"),amount_in=e.get("amount_in"),route_kind=e.get("route_kind"),
-                       latency_ms=e.get("frame_to_post_ms"),status="Начало POST")
+                       latency_ms=e.get("frame_to_post_ms"),status="POST started")
             gross,fee,tip=(e.get(k) for k in ("gross_profit","network_fee_lamports","tip_lamports"))
             if all(type(x)==int for x in (gross,fee,tip)): row["net_lamports"]=gross-fee-tip
         elif stage=="ACK":
-            row.update(_update=True,_signature=e.get("signature"),status="Получен ACK")
+            row.update(_update=True,_signature=e.get("signature"),status="Delivery acknowledged")
         elif stage=="trade_status":
             obs=e.get("observation") or {}
-            labels={"finalized_revert":"Откат в блоке","finalized_success":"Исполнено в блоке",
-                    "finalized_ok":"Исполнено в блоке","verified_expired":"Истекло"}
+            labels={"finalized_revert":"Reverted in block","finalized_success":"Executed in block",
+                    "finalized_ok":"Executed in block","verified_expired":"Expired"}
             outcome=obs.get("outcome")
             row.update(_update=True,_signature=e.get("signature"),_final=outcome in labels,
-                       status=labels.get(outcome,"Сверка подписи"),paid_fee_lamports=obs.get("fee_lamports"))
+                       status=labels.get(outcome,"Checking signature"),paid_fee_lamports=obs.get("fee_lamports"))
         elif stage in {"STALE_HOT_PATH_REJECTED","PACKET_BLOCKED"}:
-            row.update(kind="decision",route_kind=e.get("route_kind"),status="Задержка выше лимита" if stage=="STALE_HOT_PATH_REJECTED" else "Пакет отклонён")
+            row.update(kind="decision",route_kind=e.get("route_kind"),status="Latency exceeded limit" if stage=="STALE_HOT_PATH_REJECTED" else "Packet rejected")
         else:
             return None
         return row

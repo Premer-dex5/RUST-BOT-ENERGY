@@ -90,7 +90,7 @@ async fn sample(
         }
         j.event("decision",json!({"slot":bank.slot(),"route_kind":if legs.len()==2{"two_pool"}else{"three_pool"},
             "amount_in":amount_in,"amount_out":out,"gross_lamports":i128::from(out)-i128::from(amount_in),"legs":legs,
-            "latency_ms":now.elapsed().as_secs_f64()*1000.0,"status":"Котировка по финализированным счетам. Комиссия сообщения и чаевые не назначены."}))?;
+            "latency_ms":now.elapsed().as_secs_f64()*1000.0,"status":"Quote from finalized accounts. Message fee and tip are unset."}))?;
         count += 1;
     }
     Ok(count)
@@ -200,7 +200,7 @@ async fn simulation_control(
     let account_refs = message_accounts(&tx)?;
     let result = rpc.simulate_unsigned_v0(&tx, slot).await?;
     Ok((
-        json!({"status":"Контрольная симуляция публичного сообщения по пулу","simulation_scope":"recent_public_pool_message","slot":result.slot,"simulation_error":result.value.err,"units_consumed":result.value.units_consumed}),
+        json!({"status":"Control simulation of a public pool message","simulation_scope":"recent_public_pool_message","slot":result.slot,"simulation_error":result.value.err,"units_consumed":result.value.units_consumed}),
         account_refs,
     ))
 }
@@ -270,12 +270,12 @@ async fn candidate_simulation(
     }
     let sim = match rpc.simulate_unsigned_v0(&tx, bank.slot()).await {
         Ok(sim) => sim,
-        Err(e) => return Ok(json!({"status":format!("RPC не подтвердил результат симуляции собственного маршрута: {e}"),
+        Err(e) => return Ok(json!({"status":format!("RPC did not confirm the route simulation: {e}"),
             "simulation_scope":"own_exact_input_direct_swaps","candidate_simulation_attempted":true,
             "quote_slot":bank.slot(),"wire_bytes":wire_len,"wallet_state_committed":false,"live_cpi":false})),
     };
     Ok(
-        json!({"status":if sim.value.err.is_some(){"Собственный маршрут: симуляция вернула ошибку"}else{"Собственный маршрут: симуляция прошла"},"simulation_scope":"own_exact_input_direct_swaps","candidate_simulation_attempted":true,
+        json!({"status":if sim.value.err.is_some(){"Route simulation returned an error"}else{"Route simulation passed"},"simulation_scope":"own_exact_input_direct_swaps","candidate_simulation_attempted":true,
         "quote_slot":bank.slot(),"slot":sim.slot,"legs":legs,"amount_in":PROBE_INPUT_LAMPORTS,
         "amount_out":out,"gross_lamports":i128::from(out)-i128::from(PROBE_INPUT_LAMPORTS),
         "wire_bytes":wire_len,"units_consumed":sim.value.units_consumed,"simulation_error":sim.value.err,
@@ -289,7 +289,7 @@ pub async fn run(seconds: u64) -> Result<(), Error> {
     let mut j = Journal::open()?;
     j.event(
         "start",
-        json!({"status":"Наблюдение за публичным RPC Mainnet"}),
+        json!({"status":"Observing public Mainnet RPC"}),
     )?;
     crate::dashboard::ensure_dashboard()?;
     let endpoint = env::var("ARB_PROBE_RPC_URL").unwrap_or_else(|_| ENDPOINT.into());
@@ -323,7 +323,7 @@ pub async fn run(seconds: u64) -> Result<(), Error> {
                 control_done=true;
                 match result{
                     Ok((v,refs))=>{j.event("status",v)?;candidate_refs=Some(refs);},
-                    Err(e)=>j.event("status",json!({"status":format!("Контрольная симуляция недоступна: {e}")}))?,
+                    Err(e)=>j.event("status",json!({"status":format!("Control simulation unavailable: {e}")}))?,
                 }
             },
             _=tick.tick()=>{
@@ -335,8 +335,8 @@ pub async fn run(seconds: u64) -> Result<(), Error> {
                 }).await;
                 match result{
                     Ok(Ok(n))=>quoted+=n,
-                    Ok(Err(e))=>{index=None;j.event("status",json!({"status":format!("Нет полной котировки: {e}")}))?;},
-                    Err(_)=>j.event("status",json!({"status":"Срок ожидания полного банка истёк"}))?,
+                    Ok(Err(e))=>{index=None;j.event("status",json!({"status":format!("No complete quote: {e}")}))?;},
+                    Err(_)=>j.event("status",json!({"status":"Timed out waiting for a full bank"}))?,
                 }
                 if let Some(i)=index.as_ref() && let Some(refs)=candidate_refs.take(){
                     let remaining=deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -357,15 +357,15 @@ pub async fn run(seconds: u64) -> Result<(), Error> {
                     }).await;
                     match attempt{
                         Ok(Ok(row))=>{candidate_done=row.get("simulation_error").is_some();j.event("status",row)?;},
-                        Ok(Err(e))=>j.event("status",json!({"simulation_scope":"own_exact_input_direct_swaps","candidate_simulation_attempted":false,"status":format!("Не удалось собрать или проверить собственный маршрут: {e}")}))?,
-                        Err(_)=>j.event("status",json!({"simulation_scope":"own_exact_input_direct_swaps","status":"Истекло время проверки собственного маршрута"}))?,
+                        Ok(Err(e))=>j.event("status",json!({"simulation_scope":"own_exact_input_direct_swaps","candidate_simulation_attempted":false,"status":format!("Could not build or simulate the route: {e}")}))?,
+                        Err(_)=>j.event("status",json!({"simulation_scope":"own_exact_input_direct_swaps","status":"Route simulation timed out"}))?,
                     }
                 }
                 if tokio::time::Instant::now()>=deadline{break;}
             }
         }
     }
-    j.event("end",json!({"status":format!("Завершено. Полных котировок: {quoted}"),"quotes":quoted,"simulation_control_completed":control_done,"own_route_simulation_returned":candidate_done,"deadline_seconds":seconds}))?;
+    j.event("end",json!({"status":format!("Complete quotes: {quoted}"),"quotes":quoted,"simulation_control_completed":control_done,"own_route_simulation_returned":candidate_done,"deadline_seconds":seconds}))?;
     if quoted == 0 {
         return Err("public RPC window produced no complete quote; see the journal".into());
     }

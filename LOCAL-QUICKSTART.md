@@ -1,15 +1,15 @@
-# Первый запуск на компьютере покупателя
+# First session on the buyer's computer
 
-Агент проверяет привязку лицензии и остатки, проводит две пробы и короткое наблюдение. Последним действием он открывает дашборд этого прогона на экране покупателя. Подойдут Linux x86-64 или Ubuntu в WSL2 x86-64 на Windows. Для проб достаточно компьютера и публичного RPC.
+The agent checks the license binding and balances, runs two quote checks and a short observation, then opens that session's dashboard on the buyer's screen. Use x86-64 Linux or x86-64 Ubuntu in WSL2 on Windows. The computer and public RPC are sufficient for these checks.
 
 <a id="wallet"></a>
-## 1. Подготовьте отдельный кошелёк бота до оплаты
+## 1. Prepare a dedicated bot wallet before purchase
 
-Если адрес ещё неизвестен, спросите только публичный адрес кошелька, с которого покупатель может подтвердить оплату и которым сможет подписывать будущие операции. Объясните, что лицензия, оборотные средства и подпись сделок будут относиться к одному адресу. Если покупатель дал путь к существующему локальному файлу ключа, для сверки публичного адреса используйте `solana-keygen pubkey "/указанный/путь.json"`. Содержимое файла и seed-фразу не запрашивайте. Для будущей торговли текущий клиент поддерживает локальный файл ключа Solana. [Проверка подписанта](src/network/engine.rs) · [Активация](SKILL.md#activation)
+If you do not already know the address, ask for the public address the buyer can use both to approve payment and to sign future operations. Explain that the license, trading capital and trade signatures will use this address. If the buyer provided a path to an existing local key file, compare its public address using `solana-keygen pubkey "/path/to/keypair.json"`. Never request the file contents or seed phrase. Live trading in this client requires a local Solana keypair file. [Signer check](src/network/engine.rs) · [Activation](SKILL.md#activation)
 
-Для работы используйте отдельный адрес с доступным локальным подписантом. До оплаты проверьте, что этот адрес можно выбрать в расширении Wallet Standard в браузере на компьютере покупателя. Если кошелёк поддерживает только интерактивную подпись, автоматическая торговля с ним в этом выпуске недоступна. Новый адрес нельзя подставить вместо уже лицензированного.
+Use a dedicated address with an available local signer. Before payment, check that the buyer can select that address in a Wallet Standard extension on their computer. This release cannot trade automatically with a wallet that only supports interactive signing. An existing license stays bound to its registered address.
 
-Если нужно создать отдельный локальный ключ, владелец может сделать это в своём терминале Linux или WSL с установленным Solana CLI.
+If a new local key is needed, the owner can create it in their Linux or WSL terminal with the Solana CLI installed.
 
 ```bash
 umask 077
@@ -21,70 +21,70 @@ fi
 solana-keygen pubkey "$bot_key"
 ```
 
-Владелец сохраняет защищённую резервную копию и самостоятельно проверяет совпадение публичного адреса в расширении с выводом `solana-keygen pubkey`. Создание файла не добавляет адрес в расширение автоматически. Никогда не загружайте файл ключа на страницу оплаты и не передавайте его в чат. [Solana CLI](https://solana.com/developers/docs/intro/installation/solana-cli-basics)
+The owner should make a secure backup and compare the public address shown by their extension with `solana-keygen pubkey`. Creating a file does not automatically add the address to the extension. Never upload the key file to the checkout or share it in chat. [Solana CLI](https://solana.com/developers/docs/intro/installation/solana-cli-basics)
 
-[Выполните оплату или восстановление](README.md#license-payment) на этом компьютере. Подтверждение в расширении требуется только для новой покупки. Для неё предусмотрены 49 USDC и [расходы в SOL](BUYER-COSTS.md#activation-cost). Обычный перевод USDC не создаёт запись лицензии.
+[Purchase or restore the license](README.md#license-payment) on this computer. Only a new purchase requires approval in the extension. It costs 49 USDC plus [SOL for activation](BUYER-COSTS.md#activation-cost). An ordinary USDC transfer does not create a license record.
 
-**Если покупка уже состоялась.** Запустите ту же команду с исходным адресом. Клиент проверит запись Solana Mainnet и восстановит доступ. При наличии лицензии прежнего формата `arb1.` сохраните исходный `config.toml` или `license.token`. Проверка лицензии не заменяет сверку локального подписанта. Создание нового адреса не переносит на него лицензию.
+**Already purchased?** Run the same command with the original address. The client will check the Solana Mainnet record and restore access. For a legacy `arb1.` license, keep the original `config.toml` or `license.token`. Verify the local signer separately. Creating another address does not transfer the license.
 
-**Как проходят прогоны.** Наблюдение работает без подписи. Для боевого окна покупатель задаёт стратегию, бюджет и разрешает запуск. При старте движок считывает локальный ключ из файла, заданного через `SOLANA_ARB_KEYPAIR_PATH` в обычном профиле, и сверяет адрес с `wallet.payer`. Дальше подходящие транзакции бот подписывает сам. Покупателю не нужно подтверждать каждый своп в приложении. [Проверка ключа](src/network/engine.rs) · [Подпись пакета](src/tx/hot_path.rs)
+**How sessions work.** Observation runs without signing. For live trading, the buyer chooses the strategy and budget and authorizes the window. At startup, the standard profile reads the local key file specified by `SOLANA_ARB_KEYPAIR_PATH` and verifies its address against `wallet.payer`. The engine then signs qualifying transactions automatically, without individual approvals in the wallet app. [Key check](src/network/engine.rs) · [Transaction signing](src/tx/hot_path.rs)
 
-## 2. Проверьте лицензию и остатки, запустите пробы
+## 2. Verify the license and balances, then run the checks
 
-Работайте на компьютере покупателя. Для проверки записи лицензии и наблюдения нужен публичный RPC Solana Mainnet. Для готового бинарника достаточно Linux x86-64 или WSL2 x86-64 и Python 3.11+. При самостоятельной сборке понадобится доступ к источникам инструментов и пакетов. SSH для этих шагов не требуется. Удалённая установка на сервер покупателя обсуждается отдельно.
+Work on the buyer's computer. License record verification and observation need a public Solana Mainnet RPC. The prebuilt binaries require x86-64 Linux or x86-64 WSL2 and Python 3.11+. Building from source also requires access to toolchains and package sources. These steps do not need SSH. A deployment to a buyer-provided server is a separate task.
 
-Перейдите в корень клиентского репозитория, где лежат `Cargo.toml` и `SHA256SUMS`. На Windows используйте уже установленный дистрибутив из `wsl -l -v`. Распакуйте комплект в домашний каталог Linux, где сохраняются права файлов.
+Go to the root of the client repository containing `Cargo.toml` and `SHA256SUMS`. On Windows, use an installed distribution listed by `wsl -l -v`. Extract the package in the Linux home directory to preserve file permissions.
 
-Возьмите путь к активированному `config.toml` из предыдущего запуска `pay_license.py --config`. Публичный адрес уже сохранён в `wallet.payer`. Если известен отдельно полученный публичный адрес локального кошелька, добавьте `--expect-payer АДРЕС` для сверки. Конфигурацию оставьте доступной только владельцу. Если проверить лицензию пока не удалось, всё равно выполните бесплатные пробы на готовом бинарнике и сообщите статус.
+Use the activated `config.toml` path from the previous `pay_license.py --config` invocation. The public address is stored in `wallet.payer`. If you have independently obtained the local wallet's public address, pass `--expect-payer ADDRESS` to verify it. Keep the configuration accessible only to its owner. If license verification is unavailable, still run the free checks on the supplied binary and report the activation status.
 
 ```bash
-# Для config.toml в корне комплекта
+# For config.toml in the package root
 python3 -B scripts/first-local-run.py
 
-# Если при оплате был задан другой путь, выполните вместо команды выше
-# python3 -B scripts/first-local-run.py --config "/путь/из/оплаты/config.toml"
+# If checkout used a different path, run this command instead
+# python3 -B scripts/first-local-run.py --config "/path/from/checkout/config.toml"
 ```
 
-Если покупатель уже выбрал локальный файл рабочего кошелька, передайте его абсолютный путь через `--signer-file` при этом же запуске. Для кошелька, созданного выше:
+If the buyer has selected the local key file for their bot wallet, pass its absolute path with `--signer-file` in this same invocation. For the wallet created above:
 
 ```bash
-python3 -B scripts/first-local-run.py --config "/путь/из/оплаты/config.toml" \
+python3 -B scripts/first-local-run.py --config "/path/from/checkout/config.toml" \
     --signer-file "$HOME/.local/share/rust-bot-energy/wallet/payer.json"
 ```
 
-В сводке `activation=verified` означает, что движок подтвердил лицензию для указанного адреса. Отдельное поле `local_signer=file_pubkey_matches` означает, что Solana CLI извлёк из указанного файла тот же публичный адрес. Команда не подписывает транзакцию. Если путь не передан, агент сообщает `local_signer=not_checked` и продолжает наблюдение. Для боевого окна покупатель один раз указывает этот же файл в настройке подписанта.
+In the summary, `activation=verified` means the engine verified a license for the given address. Separately, `local_signer=file_pubkey_matches` means the Solana CLI derived the same public address from the supplied file. The command does not sign a transaction. If no path was given, report `local_signer=not_checked` and continue observation. For live trading the buyer configures this same file as the signer once.
 
-Команда сверяет комплект по SHA-256 и проверяет сохранённую лицензию. Она показывает финализированные остатки на адресе плательщика и его основном токен-счёте WSOL. Затем выполняет автономные тесты, две пробы котировщика и `--probe 30`. В отдельном каталоге сохраняются `summary.json` и `observations.jsonl`. Для этого достаточно готовых бинарников. [Команда](scripts/first-local-run.py) · [Проверка кошелька](scripts/wallet-readiness.py) · [Режим наблюдения](src/probe.rs)
+The command verifies package SHA-256 checksums and the saved license. It reports finalized balances for the payer and its primary WSOL token account, then runs the offline tests, two quote checks and `--probe 30`. It writes `summary.json` and `observations.jsonl` to a separate report directory. These steps use the supplied binaries. [Command](scripts/first-local-run.py) · [Wallet checks](scripts/wallet-readiness.py) · [Observation mode](src/probe.rs)
 
-**Что сказать про деньги.** Для локальных проб нужно **0 SOL и 0 WSOL**. При подготовке торговли SOL понадобится на резерв, подготовку счетов, сетевые комиссии и чаевые. WSOL финансирует вход в маршрут. В исходном шаблоне резерв составляет **0,05 SOL**, нижний порог входа — **0,01 WSOL**, а 0,05 WSOL — потолок одной сделки. При изменённой сетке берите её наименьший разрешённый вход. Если выбран другой размер, можно отдельно посчитать его командой `python3 -B scripts/wallet-readiness.py --config "/путь/config.toml" --target-wsol-lamports СУММА`. [Параметры](config.example.toml) · [Резервирование средств](src/tx/tracker.rs)
+**Explain the funding requirements.** Local checks require **0 SOL and 0 WSOL**. To trade, the wallet needs SOL for its reserve, account preparation, network fees and tips. WSOL supplies the route input. The example configuration reserves **0.05 SOL**, sets the minimum input to **0.01 WSOL** and caps each trade at **0.05 WSOL**. For a customized grid, use its smallest permitted input. To estimate for a different size, run `python3 -B scripts/wallet-readiness.py --config "/path/to/config.toml" --target-wsol-lamports AMOUNT`. [Configuration](config.example.toml) · [Funds reservation](src/tx/tracker.rs)
 
-Назовите адрес покупателя, сколько SOL и WSOL уже есть, цель в WSOL и сколько SOL нужно довнести. Покупатель может пополнить собственный адрес в Solana Mainnet только нативным SOL: при дальнейшей подготовке недостающая часть оборачивается в WSOL. Существующий WSOL остаётся учтённым. До подготовки итоговая сумма известна не всегда. Если нижняя граница положительна, прямо обозначьте, что это минимальная предварительная доплата. Если граница равна нулю, сообщите, что известная часть покрыта. При недоступном RPC или несовпадении адреса продолжайте локальные пробы и не запрашивайте деньги. После пополнения проверьте остатки той же командой. [Как работает WSOL](https://solana.com/docs/tokens/basics/sync-native)
+Tell the buyer their address, current SOL and WSOL balances, WSOL target and the additional SOL needed. They can fund their own Solana Mainnet address with native SOL alone. Later preparation wraps any missing WSOL while accounting for the existing WSOL balance. The total may be unknown before the preparation plan. Label a positive lower bound as a preliminary minimum top-up. A zero lower bound means the known portion is covered. If RPC is unavailable or the address differs, continue the local checks without asking for funds. After funding, check balances again with the same command. [How WSOL works](https://solana.com/docs/tokens/basics/sync-native)
 
-Для точной сметы подготовки на отдельной рабочей конфигурации используйте штатный `prepare_wallet` без `--execute`. К рассчитанным расходам подготовки добавьте бюджет комиссии и чаевых первой сделки, а при необходимости — отдельную смету развёртывания роутера. Сумма `required_native_lamports` уже включает резерв и недостающий WSOL. [Смета и команды для торговли](SKILL.md#deployment) · [Что входит в расчёт](src/network/wallet_prepare.rs)
+For a precise preparation estimate, use `prepare_wallet` on a separate working configuration without `--execute`. Add the first trade's estimated fee and tip to the preparation costs. Include a separate router deployment estimate if needed. `required_native_lamports` already includes the reserve and missing WSOL. [Trading estimates and commands](SKILL.md#deployment) · [What the plan includes](src/network/wallet_prepare.rs)
 
-Две пробы используют модельные входы 0,01 и 0,02 SOL и каждая читает свой снимок. Покажите слот, число полностью рассчитанных кругов из двух и трёх обменов и применённое правило. Ноль допущенных кандидатов возможен при успешно рассчитанных маршрутах. При недоступном RPC или неполном наборе данных сохраните причину и продолжите автономную часть.
+The two quote checks use modeled inputs of 0.01 and 0.02 SOL and read separate snapshots. Report the slot, the number of fully calculated two- and three-swap cycles, and the rule applied. Fully calculated routes can yield zero eligible candidates. If RPC is unavailable or accounts are missing, record the reason and continue the offline checks.
 
-Нативный зонд пишет собственные наблюдения по трём заданным пулам. В журнале отдельно отмечены контрольная симуляция публичного сообщения и симуляция маршрута, построенного зондом. Для вывода о симуляции смотрите её область и ответ RPC. В этом режиме торговых отправок нет. Пулы зонда фиксированы; пользовательские правила боевого `config.toml` проверяются на следующем этапе работы с собственным рынком.
+The native probe records its observations for three predefined pools. The journal separately identifies the control simulation of a public message and the simulation of the probe's own route. Use each simulation's scope and RPC response to interpret the result. Observation makes no trade submissions. The probe's pool set is fixed. The buyer's live `config.toml` rules are evaluated later against their own market.
 
 <a id="simulation"></a>
-### Если результат симуляции частичный
+### Interpret partial simulation results
 
-Даже при коде выхода 2 найдите каталог из строки `Report directory`, откройте `summary.json` и файл по пути `probe.journal`. Прочитайте события `status` и `end` именно этой сессии. Укажите число котировок и результат для каждой области:
+Even if the command exits with code 2, find the directory printed after `Report directory`, open `summary.json` and read the file named in `probe.journal`. Find the `status` and `end` events for this session. Report the quote count and give separate results for each scope.
 
-| Область | Как прочитать результат |
+| Scope | How to interpret the result |
 |---|---|
-| `recent_public_pool_message` | Зонд берёт ранее исполненное публичное сообщение v0 и повторяет его на более позднем банке с отключённой проверкой подписи. `InstructionError: [i, {Custom: n}]` означает, что при повторе ошибка вернулась из инструкции с номером `i+1`. Для расшифровки нужны программа (в том числе вложенная) и её таблица ошибок. Например, у Raydium CLMM код 6011 относится к пределу цены. Если журнал не сохранил исходную подпись и логи программы, совпадение со сделкой из истории обозначьте как гипотезу. |
-| `own_exact_input_direct_swaps` | При `candidate_simulation_attempted=false` прочитайте причину из `status`. Для `transaction wire size X exceeds Y bytes` сообщите размер, предел и разницу. Если приведён `extended lookup set`, сообщите и результат второй сборки с дополнительными таблицами адресов. Остановка по размеру происходит до вызова `simulateTransaction`. При `candidate_simulation_attempted=true` успешное исполнение в симуляторе подтверждает присутствующее поле `simulation_error` со значением `null`. При отсутствии результата укажите ошибку RPC или таймаут из журнала. |
+| `recent_public_pool_message` | The probe replays a previously executed public v0 message against a later bank with signature verification disabled. `InstructionError: [i, {Custom: n}]` means the replay failed at instruction number `i+1`. Decoding the error requires the program that raised it, including any nested program, and its error table. For example, Raydium CLMM code 6011 refers to a price limit. If the journal lacks the original signature and program logs, label a match to a historical transaction as a hypothesis. |
+| `own_exact_input_direct_swaps` | If `candidate_simulation_attempted=false`, read the reason from `status`. For `transaction wire size X exceeds Y bytes`, report the size, limit and excess. If the journal mentions an `extended lookup set`, also report the result of the second build with additional lookup tables. A size rejection happens before `simulateTransaction`. With `candidate_simulation_attempted=true`, a present `simulation_error` field set to `null` confirms success in the simulator. If no result is available, report the journal's RPC error or timeout. |
 
-Если требуется новая проба на свежем состоянии, запустите её отдельно и сохраните новый журнал. Для открытия уже снятого результата достаточно прежнего журнала. При повторном превышении размера зафиксируйте ограничение сборки v0; пополнение кошелька и изменение торговых лимитов размер пакета не исправляют. [Зонд](src/probe.rs) · [Ответ RPC](https://solana.com/docs/rpc/http/simulatetransaction) · [Размер транзакции](https://solana.com/docs/core/transactions) · [Ошибки Raydium CLMM](https://github.com/raydium-io/raydium-idl/blob/master/raydium_clmm/raydium_clmm.json)
+If you need a new observation on fresh state, run it separately and save a new journal. To display the recorded result, reuse the existing journal. If the wire size is still too large, record the limitation of the v0 build. Wallet funding and trading limits do not change the packet size. [Probe](src/probe.rs) · [RPC response](https://solana.com/docs/rpc/http/simulatetransaction) · [Transaction size](https://solana.com/docs/core/transactions) · [Raydium CLMM errors](https://github.com/raydium-io/raydium-idl/blob/master/raydium_clmm/raydium_clmm.json)
 
 <a id="dashboard"></a>
-## 3. Откройте дашборд на экране покупателя
+## 3. Open the dashboard on the buyer's screen
 
-Агент выполняет этот шаг в конце, в том числе при частичной симуляции, без вопроса покупателю и без отдельного сообщения о запуске. `first-local-run.py` подготавливает панель с флагом `--no-browser`. Вывод URL означает только, что в момент старта ответила проверка службы. Получите действующий URL и идентификатор сессии из того же каталога результатов. В Linux/WSL выполните из корня релиза:
+As the final step, open the dashboard yourself, even after a partial simulation, without an extra launch prompt or message. `first-local-run.py` prepares it with `--no-browser`. A printed URL shows that the service responded at startup. Obtain the current URL and session ID from the same report directory. In Linux or WSL run these commands from the release root.
 
 ```bash
-report='/каталог/из/Report directory'
+report='/path/printed/after/Report directory'
 journal=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["probe"]["journal"])' "$report/summary.json") || exit 1
 test -s "$journal" || exit 1
 session=$(python3 -c 'import json,sys; print(next(r["session"] for r in map(json.loads,open(sys.argv[1])) if r.get("kind")=="start"))' "$journal") || exit 1
@@ -92,23 +92,23 @@ url=$(python3 scripts/start-dashboard.py --no-browser --journal "$journal") || e
 printf '%s\n' "$url" "$session"
 ```
 
-Штатная команда повторно использует отвечающий экземпляр для этого журнала либо подбирает свободный порт. Номер порта из прошлого запуска может устареть. Перед открытием сверьте ответ с компьютера, на котором находится браузер.
+The launcher reuses a responsive instance for this journal or selects an available port. A port recorded during an earlier session may be stale. Before opening the page, verify the response from the computer that runs the browser.
 
-**Windows с WSL.** Выполните в PowerShell на рабочем столе Windows. В первые две строки подставьте значения из предыдущего шага. Если у агента есть управляемая видимая вкладка, откройте в ней тот же URL вместо `Start-Process` и убедитесь, что появилась лента.
+**Windows with WSL.** Run the following in PowerShell on the Windows desktop. Substitute the values from the previous step in the first two lines. If the agent controls a visible browser tab, open the same URL there in place of `Start-Process` and verify that the event feed appears.
 
 ```powershell
-$panelUrl = 'URL_ИЗ_КОМАНДЫ'
-$probeSession = 'SESSION_ИЗ_ЖУРНАЛА'
-if ($panelUrl -notmatch '^http://127\.0\.0\.1:[0-9]{1,5}/$') { throw 'Ожидался локальный адрес панели' }
+$panelUrl = 'URL_FROM_COMMAND'
+$probeSession = 'SESSION_FROM_JOURNAL'
+if ($panelUrl -notmatch '^http://127\.0\.0\.1:[0-9]{1,5}/$') { throw 'Expected a local dashboard URL' }
 function Test-ProbePanel {
     $healthReply = curl.exe --noproxy '*' --fail --silent --show-error --max-time 4 "${panelUrl}health"
-    if ($LASTEXITCODE -ne 0) { throw 'Панель не ответила на /health из Windows' }
+    if ($LASTEXITCODE -ne 0) { throw 'Dashboard /health did not respond from Windows' }
     $health = $healthReply | ConvertFrom-Json
-    if ($health.app -ne 'solana-arb-pro-dashboard' -or $health.profile -ne 'local') { throw 'Другая служба' }
+    if ($health.app -ne 'solana-arb-pro-dashboard' -or $health.profile -ne 'local') { throw 'Unexpected service' }
     $eventsReply = curl.exe --noproxy '*' --fail --silent --show-error --max-time 4 "${panelUrl}api/events"
-    if ($LASTEXITCODE -ne 0) { throw 'Лента недоступна из Windows' }
+    if ($LASTEXITCODE -ne 0) { throw 'Event feed unavailable from Windows' }
     $events = $eventsReply | ConvertFrom-Json
-    if (@($events.windows | Where-Object { $_.session -eq $probeSession }).Count -ne 1) { throw 'Другая сессия' }
+    if (@($events.windows | Where-Object { $_.session -eq $probeSession }).Count -ne 1) { throw 'Wrong session' }
 }
 Test-ProbePanel
 Start-Process -FilePath $panelUrl
@@ -116,7 +116,7 @@ Start-Sleep -Seconds 2
 Test-ProbePanel
 ```
 
-**Графический Linux.** В том же терминале выполните команды ниже. Если вкладка с этой сессией уже открыта, выведите её на экран. При доступе к вкладке проверьте, что в ней отображается лента.
+**Linux desktop.** Run the commands below from the same terminal. If a tab already contains this session, bring it to the foreground. If you can access the tab, verify that it displays the event feed.
 
 ```bash
 panel_ok() {
@@ -142,55 +142,55 @@ sleep 2
 panel_ok
 ```
 
-**Если порт слушает, но HTTP молчит.** Запросите URL повторно через штатный запуск для того же `$journal`. Если нужен другой диапазон, укажите свободный локальный порт через `--port`, проверьте обе точки уже на новом адресе и откройте его. Если в WSL ответ есть, а Windows его не получает, при наличии Windows Python можно запустить `scripts/start-dashboard.py --no-browser --journal` из Windows, передав пути к тому же скрипту и журналу через `wslpath -w`. Используйте проверенный URL этого экземпляра. Для этой операции кошелёк, торговля и новый рыночный прогон не нужны. При повторном зависании сообщите, какая проверка не прошла; без доступа к графической сессии дайте подтверждённый адрес и прямо укажите, что вкладку открыть не удалось. [Запуск панели](scripts/start-dashboard.py) · [HTTP-сервер](dashboard/serve.py)
+**If the port is listening but HTTP does not respond**, run the launcher again for the same `$journal`. To choose another port range, specify a free local port with `--port`, check both endpoints on the new address, then open it. If the service responds inside WSL but not from Windows, and Windows Python is available, run `scripts/start-dashboard.py --no-browser --journal` from Windows using `wslpath -w` for the script and journal paths. Use the verified URL of that instance. Viewing the journal requires no wallet, trading or new market session. If the dashboard stalls again, identify the failing check. If you have no desktop access, give the verified URL and say that you could not open a tab. [Dashboard launcher](scripts/start-dashboard.py) · [HTTP server](dashboard/serve.py)
 
-## Справка для дальнейшей самостоятельной работы: сборка и стратегия
+## Build the client and explore the strategy locally
 
-Выполните этот шаг на том же ПК. Сначала проверьте `python3 --version` (нужен 3.11+), `cc --version`, свободное место и наличие Cargo. Если Rust уже установлен в домашнем каталоге, подключите его окружение. Проект фиксирует Rust 1.94.1. Linux-компоновщику нужна среда разработки C для GNU. Первый запуск Cargo загружает зависимости; при полном локальном кэше можно сразу перейти к сборке. [Версия Rust](rust-toolchain.toml) · [Установка Rust](https://rust-lang.org/tools/install/) · [Выбор toolchain из каталога проекта](https://rust-lang.github.io/rustup/overrides.html)
+Use the same computer. Check `python3 --version` (3.11+ required), `cc --version`, free disk space and Cargo availability. If Rust is already installed in the home directory, load its environment. This project pins Rust 1.94.1. The Linux linker needs a C development environment for GNU. Cargo downloads dependencies on the first fetch. A complete local cache lets you build immediately. [Rust version](rust-toolchain.toml) · [Install Rust](https://rust-lang.org/tools/install/) · [Directory toolchain selection](https://rust-lang.github.io/rustup/overrides.html)
 
 ```bash
 test ! -f "$HOME/.cargo/env" || . "$HOME/.cargo/env"
 rustc -Vv
-# Если rustup уже установлен, а указанной версии ещё нет:
+# If rustup is installed but the pinned version is missing:
 # rustup toolchain install 1.94.1 --profile minimal
-cargo fetch --locked --target x86_64-unknown-linux-gnu  # пропустите при заполненном кэше
+cargo fetch --locked --target x86_64-unknown-linux-gnu  # skip if the cache is complete
 cargo build --release --locked --offline --bins
 "${CARGO_TARGET_DIR:-target}/release/solana-arb-rust" --version
 cargo test --release --locked --offline --test synthetic_quote
 cargo run --release --locked --offline --example custom_grid_strategy
 ```
 
-Собирается открытый клиент со штатной бинарной библиотекой ядра. Обёртка Cargo сверяет целевую платформу, версию компилятора и SHA-256 библиотеки. В последней команде оптимизатор применяет фиксированную сетку входов и потолок размера на синтетическом банке. Покажите фактически выбранный вход и найдите в примере условие, которое его ограничивает. Это локальный способ изучить стратегию до настройки боевого кошелька. [Загрузка ядра](scripts/load-core.py) · [Пример сетки](examples/custom_grid_strategy.rs) · [Допуск и порядок кандидатов](src/strategy.rs) · [Карта настроек](README.md#strategy-settings)
+This builds the open client with the supplied binary core library. The Cargo wrapper checks the target platform, compiler version and library SHA-256. In the last command, the optimizer applies the fixed input grid and size cap to a synthetic bank. Show which input it selected and identify the condition in the example that limited it. This lets the buyer explore their strategy locally before preparing a live wallet. [Core loading](scripts/load-core.py) · [Grid example](examples/custom_grid_strategy.rs) · [Candidate admission and ordering](src/strategy.rs) · [Settings map](README.md#strategy-settings)
 
-Если сборке мешают место, компилятор или доступ к зависимостям, назовите конкретное препятствие. Отдельно укажите, какие проверки уже прошли на готовом бинарнике. Пользователь нужен для решений о системных правах, расходах и боевой отправке. Обычные проверки, выбор имеющегося WSL и открытие локальной панели агент выполняет сам.
+If disk space, the compiler or dependency access prevents a build, name the specific obstacle and explain which checks passed on the prebuilt binary. Involve the buyer when system privileges, spending or live submission require their decision. The agent can handle routine checks, select an existing WSL installation and open the local dashboard independently.
 
 <a id="after-activation"></a>
-## Что объяснить покупателю после активации
+## What to explain after activation
 
-Возьмите один маршрут из сохранённой пробы. Покажите, в каком пуле меняется каждый токен и как последняя нога возвращает WSOL. Например, на схеме с двумя пулами это WSOL → A → WSOL через разные пулы, с тремя — WSOL → A → B → WSOL. Если полного маршрута в пробе нет, обозначьте пример как схему. [Механика движка](ENGINE.md)
+Pick a route from the saved observation. Show which pool exchanges each token and how the last leg returns WSOL. A two-pool example is WSOL → A → WSOL through distinct pools. A three-pool example is WSOL → A → B → WSOL. If the observation lacks a complete route, label the example as a diagram. [Engine mechanics](ENGINE.md)
 
-Движок пересчитывает выход для выбранного размера по состоянию пулов. Разница между ценами сама по себе ещё не делает маршрут подходящим. Стратегия сравнивает расчётный остаток после расходов с заданным порогом и учитывает лимиты. Движок собирает допущенный круг в одну атомарную транзакцию. В разрешённом торговом окне её подписывает локальный кошелёк. Приём отправителем и результат исполнения отображаются отдельно. Состоявшийся обмен подтверждают финализированная подпись и успешный результат в сети. [Настройки покупателя](STRATEGY.md) · [Сверка отправок](scripts/window-report.py)
+The engine recalculates the output for the chosen input against the pools' current state. The strategy compares the estimated amount remaining after costs with the threshold and enforces the configured limits. A price difference by itself is insufficient. The engine assembles an eligible cycle into one atomic transaction. During an authorized live window the local wallet signs it. The sender's acknowledgment and the execution outcome are reported separately. A finalized signature with successful on-chain execution confirms the trade. [Buyer settings](STRATEGY.md) · [Reconcile submissions](scripts/window-report.py)
 
-В отчёте с подтверждённой активацией прочитайте `next_step`. Для уже выполненной пробы, где такого поля ещё нет, определите шаг по сохранённому результату:
+In the report for a verified activation, read `next_step`. For an older observation without that field, determine the next step from the saved result.
 
-| Что установлено | Ближайшее действие агента |
+| Current evidence | Next action for the agent |
 |---|---|
-| Локальный подписант ещё не проверен | Если покупатель уже указал путь к файлу локального подписанта, сверьте его публичный адрес с `wallet.payer`. Иначе попросите только локальный путь. При несовпадении уточните, какой локальный подписант относится к активированному адресу. |
-| Подписант совпал, остатки не прочитаны | Проверьте конфигурацию и повторите чтение через [wallet-readiness.py](scripts/wallet-readiness.py). Для суммы пополнения нужен финализированный снимок. |
-| Подписант и остатки проверены | Покажите доступные SOL, WSOL, выбранный вход и резерв. Если покупатель хочет начать торговлю, проверьте его Mainnet RPC, поток Yellowstone gRPC, канал отправки и собственный роутер. Составьте смету командой `prepare_wallet` в режиме планирования. Согласуйте с покупателем вход, бюджет и длительность до расходных действий. |
+| Local signer not yet checked | If the buyer already supplied a local signer path, compare its public address to `wallet.payer`. Otherwise ask only for the local path. If the addresses differ, establish which local signer belongs to the activated address. |
+| Signer matches but balances were unavailable | Check the configuration and repeat the read with [wallet-readiness.py](scripts/wallet-readiness.py). Obtain a finalized snapshot before giving a top-up amount. |
+| Signer and balances verified | Show available SOL, WSOL, the chosen input and the reserve. If the buyer wants to trade, check their Mainnet RPC, Yellowstone gRPC, submission channel and router. Estimate costs with `prepare_wallet` in planning mode. Agree on the input, budget and duration before spending funds. |
 
-Достаточно короткого объяснения маршрута и одного следующего шага по фактам. Покупатель выбирает, когда начать торговлю. Первое знакомство завершите открытием дашборда с его журналом.
+A brief explanation of one route and one evidence-based next step is sufficient. The buyer chooses when to start trading. Finish onboarding by opening the dashboard on their journal.
 
-## Если покупатель решит перейти к торговле
+## When the buyer chooses to trade
 
-Первое знакомство заканчивается открытием панели с результатами. К смете полноценной торговли и настройке собственного рынка возвращайтесь по запросу покупателя.
+The first session ends with the buyer's dashboard showing the results. Estimate the full trading costs and configure the buyer's market when asked.
 
-Дальнейшие ресурсы подбирайте под задачу покупателя:
+Match the infrastructure to the buyer's goal.
 
-| Цель | Что понадобится |
+| Goal | Requirements |
 |---|---|
-| Продолжать изучать настройки и расчёты | Тот же компьютер. Локальные тесты и синтетический банк работают автономно. Публичный RPC даёт свежие снимки в пределах своих квот. |
-| Дольше следить за рынком или устранить частые ошибки квоты | Сначала измерьте доступность и задержку текущего RPC. Выделенный HTTPS RPC полезен при подтверждённых ограничениях. VPS удобен для непрерывной работы. Франкфурт и соседние регионы сравнивайте по задержке до выбранных точек данных и отправки. |
-| Проверить собственную стратегию в полном торговом режиме | Нужны совместимый живой поток Yellowstone gRPC, Mainnet RPC, канал доставки, собственный CPI-роутер, защищённый локальный подписант и средства на подготовку и сделки. Покажите смету и получите отдельное согласие перед платными действиями и торговлей. Полноценный торговый dry-run без этих сервисов в этой версии CLI отсутствует. |
+| Continue exploring strategy settings and calculations | Use the same computer. Local tests and a synthetic bank run offline. Public RPC supplies fresh snapshots within its quota. |
+| Observe for longer or address repeated rate limits | Measure availability and latency on the current RPC first. A dedicated HTTPS RPC helps when a limit is confirmed. A VPS supports continuous operation. Compare Frankfurt and nearby regions by measured latency to the chosen data and submission endpoints. |
+| Test a strategy in full trading mode | This requires a compatible live Yellowstone gRPC stream, Mainnet RPC, a submission channel, the buyer's CPI router, a protected local signer and funds for setup and transactions. Present the estimate and obtain separate consent before spending or live trading. This CLI version offers no full trading dry-run without those services. |
 
-[Совместимые подключения](STRATEGY.md#providers) · [Инфраструктура и расходы](BUYER-COSTS.md) · [Боевой запуск после согласования](SKILL.md#deployment)
+[Compatible connections](STRATEGY.md#providers) · [Infrastructure and costs](BUYER-COSTS.md) · [Authorized live deployment](SKILL.md#deployment)

@@ -1,9 +1,9 @@
-# RUST BOT ENERGY
+# RUST BOT ENERGY dashboard
 
-Панель отвечает на три вопроса покупателя: какой источник данных открыт, что произошло с маршрутом и какой результат подтверждён.
+The dashboard answers three questions. Which data source is connected? What happened to a route? Which outcome has been confirmed?
 
-- В шапке — стеклянная призма. На широком экране луч входит справа, вспыхивает на грани и раскрывается спектром влево. Направление откликается на перемещение мыши по шапке. При ширине меньше 800 px или при системном предпочтении уменьшенного движения оптика статична. Подложка из поставки не требует внешнего контента. На узкой ширине рисунок занимает только свободную часть шапки.
-- Название и глобус видны при каждом запуске. Первый запуск использует английский. Явный выбор через глобус сохраняется в данном браузере. Названия DEX, тикеры и идентификаторы маршрутов остаются узнаваемыми на всех языках.
-- Синяя подпись VPS обозначает ресурсы сервера, на котором действительно запущен наблюдатель. Для локального просмотра указывается локальный источник.
-- Время записи показывается до миллисекунд, когда источник передаёт их с такой точностью. Слот относится к событию в журнале.
-- Таблица отделяет расчёт котировки от исхода в сети. Длинные списки прокручиваются внутри ленты. Технические сведения доступны в деталях.
+- The header contains a glass prism. On a wide screen, a beam enters from the right, catches the edge and fans out to the left. Moving the pointer across the header changes the angle. At widths below 800 px, or with reduced motion enabled, the prism remains still. The artwork ships with the release and fits the available space on narrow screens.
+- The product name and language selector appear on startup. The initial locale is `en`. Selecting a language with the globe saves the preference in that browser. DEX names, token symbols and route IDs keep their original spelling.
+- The blue VPS label identifies the server running the observer. For a local session, the dashboard identifies the local data source.
+- Event timestamps include milliseconds when the source provides that precision. The slot belongs to the individual journal event.
+- The table shows the quoted result and the confirmed network outcome separately. Long lists scroll inside the feed. Open an entry to see its technical details.

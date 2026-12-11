@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="244" viewBox="0 0 1200 244" role="img" aria-labelledby="title desc">
   <title id="title">Rust Bot Energy</title>
-  <desc id="desc">Маршрут на Solana проходит через пулы A и B и возвращается в WSOL.</desc>
+  <desc id="desc">A Solana route passes through pools A and B before returning to WSOL.</desc>
   <defs>
     <linearGradient id="bg" x2="1" y2="0.35" gradientUnits="objectBoundingBox">
       <stop stop-color="#101722"/><stop offset="1" stop-color="#101d26"/>

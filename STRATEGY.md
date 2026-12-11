@@ -1,54 +1,54 @@
-# Стратегия клиента
+# Configure your strategy
 
-До запуска настройки можно изучить в TOML и проверить совместимость провайдеров на Linux x86-64 или WSL2 без подключения к сети.
+Inspect the settings in TOML before running the engine. Provider compatibility can be checked offline on Linux x86-64 or WSL2 x86-64.
 
-| Что вы хотите изменить | Где это сделать |
+| What you want to change | Where to change it |
 |---|---|
-| Пары, исходные пулы, минимальная глубина, число активных пулов, исключения для двухпульных маршрутов | `[routing]` в копии [config.example.toml](config.example.toml) |
-| Диапазон входа, минимальный и максимальный gross, минимальный net и бюджет сетевых комиссий боевого окна (успешные транзакции и откаты) | `[routing]`. Базовый оптимизатор ищет вход по доступному WSOL. Сетка отдельно применяет потолок входа до котировки. Для боевой отправки действует лимит одной сделки |
-| Резерв SOL, доля расчётного остатка на чаевые, их минимум и потолок, цена вычислительной единицы, время работы | `[wallet]`, `[fees]` и `target_window_seconds` |
-| Свои правила допуска и очередность между готовыми котировками | [src/strategy.rs](src/strategy.rs), затем пересборка открытой части |
-| Источник состояния, транспорт доставки и панель | `[network]`, `[sender]`, открытые [сетевые модули](src/network) и [панель](dashboard) |
+| Token pairs, seed pools, minimum depth, number of active pools, two-pool route exclusions | `[routing]` in a copy of [config.example.toml](config.example.toml) |
+| Input range, minimum and maximum gross gain, minimum net, and the window's network fee budget for successful and reverted trades | `[routing]`. The default optimizer searches across available WSOL. The fixed grid applies the input cap before quoting. Live submission enforces a per-trade limit. |
+| SOL reserve, share of the estimated residual allocated to tips, minimum and maximum tip, compute-unit price, window duration | `[wallet]`, `[fees]` and `target_window_seconds` |
+| Which quoted candidates to admit and in which order | Edit [src/strategy.rs](src/strategy.rs) and rebuild the open client. |
+| Account data source, transaction delivery and dashboard | `[network]`, `[sender]`, the open [network modules](src/network) and the [dashboard](dashboard) |
 
-### Выбор суммы в своей Rust-сборке
+### Select input amounts in a custom Rust build
 
-По умолчанию `InputPolicy::DefaultOptimizer` сравнивает валовый прирост на доступном WSOL. При равном gross выигрывает меньший вход. Потолок сделки не задаёт верхнюю границу этому поиску.
+By default, `InputPolicy::DefaultOptimizer` compares gross gains across sizes within available WSOL. A tie goes to the smaller input. The per-trade cap does not set the upper bound of that search.
 
-`InputPolicy::FixedGrid` принимает до четырёх сумм в лампортах. Нижняя граница — `min_amount_in`, верхняя — минимум доступного WSOL и `max_trade_input_lamports`. Для допустимых точек движок рассчитывает точный выход, комиссию и чаевые. Из прошедших пороги он выбирает максимальный net, при равном net — меньший вход. Пример показывает настройку в отдельной Rust-сборке. В штатном TOML поля для сетки нет. [Пример](examples/custom_grid_strategy.rs)
+`InputPolicy::FixedGrid` accepts up to four input amounts in lamports. Its lower bound is `min_amount_in`. Its upper bound is the smaller of available WSOL and `max_trade_input_lamports`. For each eligible size, the engine calculates exact output, fee and tip. Among sizes that pass the thresholds, the highest net wins, with ties going to the smaller input. Set this policy in a custom Rust build. The standard TOML has no grid field. [Grid example](examples/custom_grid_strategy.rs)
 
-Сетка рассматривает первые четыре предложенных значения. Одна сумма `[A]` допустима. В смешанной сетке `[A, A, B]` каждый подходящий размер котируется один раз. Список из одних повторов `[A, A]`, пустой список и список без сумм внутри диапазона дают ноль котировок. Числа задаются в лампортах. Команда `cargo run --release --example custom_grid_strategy` покажет выбор на двух синтетических пулах без подключения к сети.
+The grid examines the first four supplied values. A single size `[A]` is valid. In a mixed grid such as `[A, A, B]`, each eligible size is quoted once. A duplicate-only list such as `[A, A]`, an empty list, or a list with no eligible sizes produces zero quotes. All values are in lamports. Run `cargo run --release --example custom_grid_strategy` to see the selection on two synthetic pools without connecting to the network.
 
-### Пример изменения стратегии
+### Example strategy change
 
-Допустим, вы хотите пропускать трёхпульные возможности с расчётным net ниже 30 000 лампортов и оставить обычные пороги для двухпульных. В `src/strategy.rs` достаточно изменить тело `admits`:
+To skip three-pool candidates with an estimated net below 30,000 lamports while keeping the usual thresholds for two-pool candidates, change the body of `admits` in `src/strategy.rs`.
 
 ```rust
 candidate.route.legs().len() != 3 || candidate.economics.net_lamports >= 30_000
 ```
 
-Переименуйте аргумент `_candidate` в `candidate` при использовании этого примера. Функция вызывается до резервирования попытки. В штатной сборке она возвращает `true`. Отказы по вашему правилу учитывает `strategy_rejected`. Функция `compare` задаёт очерёдность внутри одной партии кандидатов. По умолчанию первым идёт наибольший ожидаемый net, при равенстве — меньший вход, затем порядок адресов пулов. Оба правила получают котировку и маршрут. Чтобы выдержать задержку, используйте в них уже доступные данные. Длительные вычисления и обращения к провайдерам переносите в фоновую подготовку. Проверяйте собственную правку в отдельной копии и пересобирайте `cargo build --release --locked` с комплектным Rust toolchain. Результат находится в `target/release/`.
+Rename the argument `_candidate` to `candidate` for this example. The engine calls this function before reserving an attempt. In the stock build it returns `true`. The `strategy_rejected` counter records rejections under your rule. The `compare` function orders candidates in a single batch. By default, it ranks highest expected net first, then smaller input, then pool addresses. Both hooks receive the quote and route. Use data they already hold to keep latency low. Move long computations and provider requests into background preparation. Test changes in a separate checkout and rebuild with `cargo build --release --locked` using the pinned Rust toolchain. The build output is in `target/release/`.
 
-Для расчёта поддержанных DEX, встроенного построения маршрутов, оптимизации размера и сборки подписываемой транзакции используется бинарная библиотека [arb-core](crates/arb-core). Её исходная реализация остаётся у издателя. Публичный [ончейн-роутер](programs/arb-router) даёт проверить, как контролируется минимальный прирост и когда откатываются свопы. Поддержка нового DEX или изменение формулы в ядре требует совместимого выпуска издателя. На собственной машине покупатель контролирует исполняемый файл. Бинарная поставка защищает исходники и допускает технический анализ программы. Условия распространения указаны в [LICENSE-CORE.txt](LICENSE-CORE.txt).
+The binary [arb-core library](crates/arb-core) provides supported DEX quotes, built-in route construction, input optimization and the transaction builder. The publisher retains the implementation source. You can inspect the public [on-chain router](programs/arb-router) to see how it enforces minimum gain and when swaps revert. Supporting a new DEX or changing a core formula requires a compatible release from the publisher. You control the executable on your own machine. Binary distribution keeps the implementation source private while allowing the program's behavior to be examined. [Distribution terms](LICENSE-CORE.txt)
 
-### Как проверить изменение
+### Check a change
 
-Сопоставьте параметры TOML с [разбором конфигурации](src/config.rs), а новое правило допуска — с местом его вызова в [engine.rs](src/network/engine.rs). Например, искусственный кандидат с net ниже выбранного порога на трёх ногах должен отсеиваться приведённым выше правилом, на двух ногах эта добавленная ветвь не срабатывает. Проверьте оба случая в своей тестовой сборке. Офлайн-команда `--check-config` проверяет совместимость настроек провайдеров. Эффект изменения на реальные возможности измеряется на данных покупателя.
+Compare your TOML settings with the [configuration parser](src/config.rs). Trace a new admission rule to its call site in [engine.rs](src/network/engine.rs). For the example above, a synthetic three-leg candidate below the threshold should be rejected. A two-leg candidate with the same net should pass this additional condition. Test both in your own build. The offline `--check-config` command checks provider settings for compatibility. Measure the effect on actual opportunities with your own data.
 
 <a id="providers"></a>
-### Подключить свой RPC и поток
+### Connect your RPC and stream
 
-**Данные и доставка настраиваются отдельно.** Для чтения нужны Solana Mainnet HTTPS RPC и совместимый поток Yellowstone gRPC. Их можно получить у разных поставщиков. Штатный отправитель принимает конкретный HTTPS-адрес Jito во Франкфурте. Сравнивайте регионы размещения своего сервера по задержке до потока, RPC и этого адреса. [Протокол потока](https://github.com/rpcpool/yellowstone-grpc/blob/master/yellowstone-grpc-proto/proto/geyser.proto) · [Адреса, допустимые для отправки](src/network/sender.rs)
+**Configure data and delivery separately.** The engine reads Solana Mainnet HTTPS RPC and a compatible Yellowstone gRPC stream. Different providers can supply the two services. The default sender accepts a specific Jito HTTPS endpoint in Frankfurt. Compare host regions by measured latency to your stream, RPC and sender endpoint. [Stream protocol](https://github.com/rpcpool/yellowstone-grpc/blob/master/yellowstone-grpc-proto/proto/geyser.proto) · [Allowed sender endpoints](src/network/sender.rs)
 
-1. Сделайте копию рабочего TOML. Для нового профиля задайте реализованный в этой сборке `stream_provider`, адреса и доступ из кабинета покупателя. В отдельном окружении задайте `SOLANA_ARB_RPC_URL`, `SOLANA_ARB_STREAM_ENDPOINT` и `SOLANA_ARB_STREAM_TOKEN`. URL с ключом тоже является секретом.
-2. Для штатной отправки сохраните оба значения `sender.provider` и `sender.endpoint` из [примера](config.example.toml). В нём параллельная отправка через RPC выключена, секция `[shreds]` отсутствует. HTTPS RPC и основной поток настраиваются независимо. Для потока проверьте двунаправленный `Subscribe` по HTTP/2 с TLS, метаданные `x-token`, приём запросов со сжатием Zstd, полные обновления выбранных счетов и статусы слотов. При старте движок запрашивает поток с `from_slot` начального RPC-снимка: выбранный сервис должен хранить обновления на достаточную глубину. [Запрос подписки](src/network/laserstream.rs) · [Подготовка снимка](src/network/engine.rs)
-3. Выполните локальную проверку из того же окружения. Она не читает файл ключа кошелька и не отправляет запросов провайдерам.
+1. Copy your working TOML. Select a `stream_provider` implemented in this release and supply endpoints and credentials from your own provider account. Set `SOLANA_ARB_RPC_URL`, `SOLANA_ARB_STREAM_ENDPOINT` and `SOLANA_ARB_STREAM_TOKEN` in a separate environment. Treat a URL containing an API key as a secret.
+2. To keep the default sender, preserve both `sender.provider` and `sender.endpoint` from the [example](config.example.toml). The example disables parallel RPC delivery and has no `[shreds]` section. Configure HTTPS RPC and the primary stream independently. Verify bidirectional `Subscribe` over HTTP/2 with TLS, `x-token` metadata, support for Zstd-compressed requests, full updates for selected accounts and slot status updates. At startup, the engine subscribes via `from_slot` from the initial RPC snapshot. Confirm that the service retains enough update history. [Subscription request](src/network/laserstream.rs) · [Snapshot setup](src/network/engine.rs)
+3. Run the following local profile check in the same environment. It requires no wallet key file or provider requests.
 
 ```bash
 ./bin/musl/solana-arb-rust --check-config candidate.toml
 ```
 
-Сверьте `status`, `stream_provider`, `sender_provider` и границы чаевых в выводе. При сохранении Jito ожидаются выбранный источник, `jito_frankfurt` и `submitted: 0`. Успех подтверждает совместимость настроек. Сетевой доступ и права подписки проверяются отдельно. На VPS проверьте Mainnet genesis, TLS и получение свежих обновлений нескольких известных счетов из нового потока. Сравните слоты, задержку p50/p95, пропуски и ответы 429 с прежним профилем в сопоставимый период. `--probe` использует свой источник для общей проверки публичного RPC. Он не проверяет подключение к вашему gRPC или выбранному отправителю. Перед сменой рабочего профиля сверяйте уже переданные подписи и используйте один торговый экземпляр на кошелёк.
+Check `status`, `stream_provider`, `sender_provider` and tip bounds in the output. When using Jito, expect the selected data source, `jito_frankfurt` and `submitted: 0`. Success establishes that the settings are compatible. Verify network access and subscription permissions separately. From the VPS, check the Mainnet genesis hash, TLS and fresh updates for several known accounts. Compare slots, p50/p95 latency, gaps and 429 responses against the previous provider over comparable periods. The optional `--probe` uses its own data source for a general public RPC check. Verify your configured gRPC connection and sender independently. Before switching profiles, reconcile previously submitted signatures. Use one trading instance per wallet.
 
-**Helius Sender** подключается отдельно по желанию. Для него меняют `sender.provider` на `"helius"` и заменяют Jito endpoint на поддерживаемый Helius Sender endpoint, например `https://beta.helius-rpc.com/fast`. Укажите имя переменной с ключом для этого профиля, например `sender.api_key_env = "SOLANA_ARB_SENDER_KEY"`. Для SWQoS-only (`swqos_only = true`) минимум чаевых составляет 5 000 лампортов, для режима Max — 1 000 000. Для обоих профилей сборка требует положительную цену приоритета. Комплектный потолок 150 000 несовместим с Max. Бюджет меняет владелец, когда выбирает соответствующий режим. [Helius Sender](https://www.helius.dev/docs/sending-transactions/sender) · [SWQoS-only](https://www.helius.dev/docs/sending-transactions/sender-swqos-only)
+**Helius Sender is optional.** To use it, set `sender.provider` to `"helius"` and replace the Jito endpoint with a supported Helius Sender endpoint, for example `https://beta.helius-rpc.com/fast`. Supply the name of the environment variable holding the key, for example `sender.api_key_env = "SOLANA_ARB_SENDER_KEY"`. SWQoS-only mode (`swqos_only = true`) requires a tip of at least 5,000 lamports. Max mode requires at least 1,000,000. The build requires a positive priority price for both profiles. The stock 150,000-lamport cap is incompatible with Max. The operator sets the budget for the chosen mode. [Helius Sender](https://www.helius.dev/docs/sending-transactions/sender) · [SWQoS-only](https://www.helius.dev/docs/sending-transactions/sender-swqos-only)
 
-Для другого поставщика с совместимым HTTPS RPC начните с отдельного профиля. У интеграции нового формата gRPC или способа отправки есть свой адаптер и тесты. Если ему нужен новый обязательный получатель чаевых, проверьте его поддержку ядром до покупки услуги. После начала передачи тайм-аут может означать неопределённый результат. Для той же подписи сначала сверьте статус в сети. Ошибка источника и отсутствие рыночных возможностей отражают разные события.
+Start with a separate profile for another compatible HTTPS RPC provider. A new gRPC format or delivery method needs its own adapter and tests. If the provider requires a new tip recipient, verify core support before buying the service. A timeout after transmission starts can leave the outcome unknown. Check the same signature on chain first. Record a provider error separately from an observation with no market candidates.

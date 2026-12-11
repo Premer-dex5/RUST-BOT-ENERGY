@@ -130,8 +130,7 @@
   function setLanguage() {
     document.documentElement.lang = ru ? 'ru' : 'en';
     document.title = t('title') + ' · RUST BOT ENERGY';
-    $('lang').lang = ru ? 'en' : 'ru';
-    $('lang').setAttribute('aria-label', ru ? 'Switch to English' : 'Переключить на русский');
+    $('lang').setAttribute('aria-label', ru ? 'Переключить на английский' : 'Switch to Russian');
     $('lang').querySelector('span').textContent = ru ? 'EN' : 'RU';
     document.querySelectorAll('[data-i]').forEach(node => { node.textContent = t(node.dataset.i); });
     render();

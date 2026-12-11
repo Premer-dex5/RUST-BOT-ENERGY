@@ -70,13 +70,13 @@ class SignerTests(unittest.TestCase):
         for activation in ("missing_license", "invalid_config_or_license", "verifier_unavailable"):
             self.assertIsNone(step(activation, "file_pubkey_matches", observed))
         for signer, wallet, expected in (
-            ("not_checked", observed, "только путь"),
-            ("not_checked", {"activation": "payer_mismatch"}, "выбранный адрес"),
-            ("payer_mismatch", observed, "выбранный адрес"),
+            ("not_checked", observed, "only for its path"),
+            ("not_checked", {"activation": "payer_mismatch"}, "selected address"),
+            ("payer_mismatch", observed, "selected address"),
             ("cli_unavailable", observed, "solana-keygen"),
-            ("invalid_file", observed, "права"),
+            ("invalid_file", observed, "permissions"),
             ("file_pubkey_matches", {"status": "unavailable"}, "wallet-readiness.py"),
-            ("file_pubkey_matches", observed, "смету"),
+            ("file_pubkey_matches", observed, "estimate"),
         ):
             with self.subTest(signer=signer, wallet=wallet):
                 self.assertIn(expected, step("verified", signer, wallet))

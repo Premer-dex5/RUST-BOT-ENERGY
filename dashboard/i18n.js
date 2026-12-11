@@ -6,7 +6,7 @@
   try {
     const saved = (localStorage.getItem(storageKey) || '').toLowerCase().split('-')[0];
     if (codes.includes(saved)) current = saved;
-  } catch { /* The English default also works when storage is disabled. */ }
+  } catch { /* Use the default when storage is disabled. */ }
   const labels = {
     "skip": ["Select a window","选择观测窗口","К выбору окна","Zum Zeitfenster","Choisir une fenêtre","Selecionar janela"],
     "context": ["Solana arbitrage","Solana 套利","Арбитраж Solana","Solana-Arbitrage","Arbitrage sur Solana","Arbitragem na Solana"],
@@ -101,6 +101,49 @@
     "hotRejected": ["Latency exceeded limit","延迟超限","Задержка выше лимита","Latenz über dem Limit","Latence supérieure à la limite","Latência acima do limite"],
     "blocked": ["Packet rejected","数据包被拒绝","Пакет отклонён","Paket abgelehnt","Paquet rejeté","Pacote rejeitado"]
   };
+  // Keep archived journals readable in all interface languages.
+  const journalLabels = new Map([
+    ['Quote from finalized accounts. Message fee and tip are unset.','probeQuote'],
+    ['Route simulation passed','routePassed'], ['Route simulation returned an error','routeSimError'],
+    ['Route simulation timed out','routeTimeout'],
+    ['Воспроизведение архива','archiveReplay'], ['Котировка воспроизведена','quoteExact'],
+    ['Расхождение с архивной котировкой','quoteMismatch'], ['Пропущено: адаптивная комиссия Orca','adaptive'],
+    ['Наблюдение за публичным RPC Mainnet','probing'],
+    ['Котировка по финализированным счетам. Комиссия сообщения и чаевые не назначены.','probeQuote'],
+    ['Контрольная симуляция публичного сообщения по пулу','publicControl'],
+    ['Собственный маршрут: симуляция прошла','routePassed'], ['Собственный маршрут: симуляция вернула ошибку','routeSimError'],
+    ['Срок ожидания полного банка истёк','bankTimeout'], ['Истекло время проверки собственного маршрута','routeTimeout'],
+    ['Поток подключён','streamConnected'], ['Поступает телеметрия','telemetry'], ['Начало POST','post'],
+    ['Получен ACK','ack'], ['Откат в блоке','revert'], ['Исполнено в блоке','executed'],
+    ['Истекло','expired'], ['Сверка подписи','checking'], ['Задержка выше лимита','hotRejected'], ['Пакет отклонён','blocked']
+  ]);
+  const statusPrefixes = [
+    ['Could not build or simulate the route: ', 'routeUnavailable'],
+    ['RPC did not confirm the route simulation: ', 'simUnconfirmed'],
+    ['Window finished · ', 'engineStopped'], ['Quote unavailable: ', 'quoteUnavailable'],
+    ['Control simulation unavailable: ', 'controlUnavailable'], ['No complete quote: ', 'noQuote'],
+    ['Котировка недоступна: ', 'quoteUnavailable'],
+    ['RPC не подтвердил результат симуляции собственного маршрута: ', 'simUnconfirmed'],
+    ['Контрольная симуляция недоступна: ', 'controlUnavailable'],
+    ['Нет полной котировки: ', 'noQuote'],
+    ['Не удалось собрать или проверить собственный маршрут: ', 'routeUnavailable'],
+    ['Окно завершено · ', 'engineStopped']
+  ];
+  for (const key of new Set(journalLabels.values())) journalLabels.set(labels[key][0], key);
+
+  function journalStatus(raw, formatNumber) {
+    if (!raw) return '';
+    const key = journalLabels.get(raw);
+    if (key) return t(key);
+    const replay = /^Совпало с архивом (\d+)\/(\d+)\. Пропущено для Orca с адаптивной комиссией: (\d+)\.$/.exec(raw);
+    if (replay) return t('archiveSummary', ...replay.slice(1).map(formatNumber));
+    const probe = /^(?:Complete quotes: |Завершено\. Полных котировок: )(\d+)$/.exec(raw);
+    if (probe) return t('probeSummary', formatNumber(probe[1]));
+    for (const [prefix, label] of statusPrefixes) {
+      if (raw.startsWith(prefix)) return [t(label),raw.slice(prefix.length)].filter(Boolean).join(' · ');
+    }
+    return raw; // Preserve diagnostics from unrecognized or newer producers.
+  }
   function t(key, ...args) {
     const row = labels[key];
     if (!row) throw new Error('Unknown label: ' + key);
@@ -110,7 +153,12 @@
     if (!codes.includes(lang)) return;
     current = lang;
     document.documentElement.lang = current === 'zh' ? 'zh-Hans' : current;
-    document.getElementById('energy-language').value = current;
+    const picker = document.getElementById('energy-language');
+    picker.value = current;
+    if (typeof Intl.DisplayNames === 'function') {
+      const languageNames = new Intl.DisplayNames([document.documentElement.lang], {type:'language'});
+      for (const option of picker.options) option.textContent = languageNames.of(option.value);
+    }
     document.querySelectorAll('[data-msg]').forEach(el => {el.textContent = t(el.dataset.msg);});
     document.querySelectorAll('[data-aria]').forEach(el => {el.setAttribute('aria-label', t(el.dataset.aria));});
   }
@@ -120,5 +168,5 @@
     try { localStorage.setItem(storageKey, current); } catch { /* Selection still applies to this page. */ }
     window.dispatchEvent(new Event('energy-language-change'));
   });
-  window.energyI18n = {t, get locale() { return document.documentElement.lang; }};
+  window.energyI18n = {t, journalStatus, get locale() { return document.documentElement.lang; }};
 })();

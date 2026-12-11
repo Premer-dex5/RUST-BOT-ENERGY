@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="137" height="26" viewBox="0 0 137 26" role="img" aria-labelledby="title">
-  <title id="title">Сеть: Solana Mainnet</title>
+  <title id="title">Network: Solana Mainnet</title>
   <rect x="0.5" y="0.5" width="136" height="25" rx="6" fill="#222b35" stroke="#718291"/>
   <path d="M65 5v16" stroke="#62727e"/>
   <g font-family="system-ui, sans-serif" font-size="12" font-weight="600" text-anchor="middle" fill="#f3f6fa">
