@@ -5,26 +5,6 @@
   const t = i18n.t;
   const modeKeys = {replay:'modeReplay', probe:'modeProbe', live:'modeLive'};
   const dexNames = {orca_whirlpool:'Orca Whirlpool', raydium_clmm:'Raydium CLMM', raydium_cpmm:'Raydium CPMM', raydium_amm_v4:'Raydium v4', meteora_dlmm:'Meteora DLMM', pumpswap:'PumpSwap', pump_swap:'PumpSwap'};
-  const fixedStatus = new Map([
-    ['Воспроизведение архива','archiveReplay'], ['Котировка воспроизведена','quoteExact'],
-    ['Расхождение с архивной котировкой','quoteMismatch'], ['Пропущено: адаптивная комиссия Orca','adaptive'],
-    ['Наблюдение за публичным RPC Mainnet','probing'],
-    ['Котировка по финализированным счетам. Комиссия сообщения и чаевые не назначены.','probeQuote'],
-    ['Контрольная симуляция публичного сообщения по пулу','publicControl'],
-    ['Собственный маршрут: симуляция прошла','routePassed'], ['Собственный маршрут: симуляция вернула ошибку','routeSimError'],
-    ['Срок ожидания полного банка истёк','bankTimeout'], ['Истекло время проверки собственного маршрута','routeTimeout'],
-    ['Поток подключён','streamConnected'], ['Поступает телеметрия','telemetry'], ['Начало POST','post'],
-    ['Получен ACK','ack'], ['Откат в блоке','revert'], ['Исполнено в блоке','executed'],
-    ['Истекло','expired'], ['Сверка подписи','checking'], ['Задержка выше лимита','hotRejected'], ['Пакет отклонён','blocked']
-  ]);
-  const statusPrefixes = [
-    ['Котировка недоступна: ', 'quoteUnavailable'],
-    ['RPC не подтвердил результат симуляции собственного маршрута: ', 'simUnconfirmed'],
-    ['Контрольная симуляция недоступна: ', 'controlUnavailable'],
-    ['Нет полной котировки: ', 'noQuote'],
-    ['Не удалось собрать или проверить собственный маршрут: ', 'routeUnavailable'],
-    ['Окно завершено · ', 'engineStopped']
-  ];
   const keyOf = w => w.session + '/' + w.window;
   const set = (id, text) => {const el = $(id); if (el.textContent !== text) el.textContent = text;};
   let windows = [], host = null, connected = null;
@@ -43,18 +23,7 @@
   const amount = x => Number.isFinite(x) ? decimals.format(x / 1e9) : '—';
   const signed = n => Number.isFinite(n) ? (n > 0 ? '+' : '') + fmt.format(n) : '—';
   const timeUTC = x => Number.isFinite(x) && Math.abs(x) <= 8.64e15 ? clock.format(new Date(x)) : '—';
-  function translateStatus(raw) {
-    if (!raw) return '';
-    if (fixedStatus.has(raw)) return t(fixedStatus.get(raw));
-    const replay = /^Совпало с архивом (\d+)\/(\d+)\. Пропущено для Orca с адаптивной комиссией: (\d+)\.$/.exec(raw);
-    if (replay) return t('archiveSummary', ...replay.slice(1).map(n=>value(Number(n))));
-    const probe = /^Завершено\. Полных котировок: (\d+)$/.exec(raw);
-    if (probe) return t('probeSummary', value(Number(probe[1])));
-    for (const [prefix,key] of statusPrefixes) {
-      if (raw.startsWith(prefix)) return [t(key),raw.slice(prefix.length)].filter(Boolean).join(' · ');
-    }
-    return raw; // Preserve an unrecognised event or diagnostic from a newer producer.
-  }
+  const translateStatus = raw => i18n.journalStatus(raw, n => value(Number(n)));
   function chart(values) {
     const canvas = $('spark'), ctx = canvas.getContext('2d');
     if (!ctx) return;

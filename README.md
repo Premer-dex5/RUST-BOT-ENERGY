@@ -1,16 +1,16 @@
 # RUST BOT ENERGY
 
-[![Язык Rust](dashboard/badges/rust.svg)](https://www.rust-lang.org/) [![Solana Mainnet](dashboard/badges/solana.svg)](https://solana.com/) [![Условия использования ядра](dashboard/badges/core-license.svg)](LICENSE-CORE.txt)
+[![Language: Rust](dashboard/badges/rust.svg)](https://www.rust-lang.org/) [![Solana Mainnet](dashboard/badges/solana.svg)](https://solana.com/) [![Core license terms](dashboard/badges/core-license.svg)](LICENSE-CORE.txt)
 
 ![RUST BOT ENERGY · Solana atomic arbitrage engine](dashboard/repository-header.svg)
 
-**Движок для собственного арбитражного бота на Solana.** Вы выбираете пулы, суммы входа и правила отбора. Движок рассчитывает круги из двух или трёх обменов с учётом расходов. Бесплатно проверьте расчёт на свежих данных. **Бессрочная лицензия за 49 USDC на один кошелёк** открывает рабочий режим с вашей стратегией, локальной подписью, отправкой атомарной транзакции и проверкой исполнения в сети.
+**A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. A **49 USDC lifetime license for one wallet** lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
 
-**0.1.3-rc1** · Linux x86-64 и WSL2 · [Проверить движок](#проверить-движок-до-оплаты) · [Скачать выпуск](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.4) · [Инструкция для агента](SKILL.md) · [Купить или восстановить](#license-payment) · [Настройки стратегии](#strategy-settings) · [Расходы](BUYER-COSTS.md)
+**0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.5/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.5) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
 
-## Проверить движок до оплаты
+## Check the engine before purchase
 
-В Linux x86-64 или WSL2 x86-64 с Python 3.11+ скачайте комплект. В WSL2 используйте домашнюю папку Linux, чтобы сохранились права доступа. Если агент уже открыл репозиторий, достаточно последней команды из его корня.
+Use Linux x86-64 or WSL2 x86-64 with Python 3.11 or later. In WSL2, work in your Linux home directory to preserve file permissions. If you have already downloaded the package, run the last command from its root.
 
 ```bash
 cd ~
@@ -19,76 +19,76 @@ cd RUST-BOT-ENERGY
 python3 scripts/check-market.py
 ```
 
-Команда читает финализированный снимок четырёх пулов Raydium и Orca через публичный RPC Mainnet и передаёт его локальному котировщику. В выводе видны слот, цепочка пулов, расчёт каждого обмена и правило отбора. Для этой проверки достаточно сетевого чтения, кошелёк не нужен. Сборку, подпись и исполнение сделки проверяют отдельно. [Что проверяет команда](VERIFICATION.md#market-check) · [Код расчёта](src/bin/buyer_quote.rs) · [Устройство движка](ENGINE.md)
+The command reads a finalized snapshot of four Raydium and Orca pools from a public Mainnet RPC and passes it to the local quote engine. The output shows the slot, pools, amount at each swap and the rule that accepted or rejected the route. This check requires no wallet and sends no transactions. Building, signing and executing trades are separate steps. [Verification guide](VERIFICATION.md#market-check) · [Quote entry point](src/bin/buyer_quote.rs) · [Engine design](ENGINE.md)
 
 <a id="license-payment"></a>
-## Купить или восстановить лицензию
+## Buy or restore a license
 
-Перед покупкой в чистой копии выполните `sha256sum --check --strict --quiet SHA256SUMS` из корня проекта. При ошибке проверьте источник и скачайте комплект заново.
+Before purchasing, run `sha256sum --check --strict --quiet SHA256SUMS` from the root of a clean copy. If it reports a mismatch, check the download source and get a fresh copy.
 
-Для покупки нужен отдельный [рабочий кошелёк бота](LOCAL-QUICKSTART.md#wallet). Выберите его в браузерном расширении с поддержкой Wallet Standard на этом же компьютере. Для будущей автоматической торговли понадобится локальный подписант с тем же адресом. Передайте агенту только **публичный адрес** или выполните команду сами, заменив `PUBKEY` этим адресом.
+Choose a dedicated [bot wallet](LOCAL-QUICKSTART.md#wallet) in a browser extension that supports Wallet Standard on the same computer. Future automated trading requires a local signer for that same address. Give your agent only the **public address**, or run the command yourself with your address in place of `PUBKEY`.
 
 ```bash
 python3 scripts/pay_license.py --config config.toml --payer PUBKEY
 ```
 
-**Если лицензия уже есть**, клиент проверит её в Solana Mainnet и восстановит доступ без повторной оплаты. Для лицензий прежнего формата сохраните исходный `config.toml` или `license.token`. [Порядок восстановления](SKILL.md#activation)
+**Already licensed?** The client checks Solana Mainnet and restores access without charging you again. Keep the original `config.toml` or `license.token` if you have a license issued in the earlier format. [Restore an activation](SKILL.md#activation)
 
-**Для новой покупки** откройте ссылку из терминала на этом же компьютере. Страница работает локально (`localhost`). Сверьте адрес кошелька, сеть Solana Mainnet, **49 USDC**, получателя и расходы в SOL. Подтвердите в кошельке одну транзакцию. Она вызывает [программу лицензирования](https://explorer.solana.com/address/Epkj9d6m2kvFmdAtCugaae6zdecfJxi1bbPnSwd4e1Dy), которая одновременно переводит USDC и создаёт бессрочную запись для вашего адреса. **Обычный перевод USDC лицензию не создаёт.** [Сколько понадобится SOL](BUYER-COSTS.md#activation-cost)
+**Buying a new license?** Open the link printed in the terminal on the same computer. The checkout page runs on `localhost`. Check the wallet address, Solana Mainnet, the **49 USDC** price, the recipient and the SOL costs before approving one transaction in your wallet. The [licensing program](https://explorer.solana.com/address/Epkj9d6m2kvFmdAtCugaae6zdecfJxi1bbPnSwd4e1Dy) transfers USDC and creates the lifetime license record for your wallet in the same transaction. An ordinary USDC transfer cannot activate a license. [SOL needed for activation](BUYER-COSTS.md#activation-cost)
 
-Дождитесь статуса `finalized` и подтверждения от движка. Клиент сохранит настройки в `config.toml`. Если прервались, повторите ту же команду с тем же адресом. Пока статус платежа неизвестен, повторно не подписывайте. Если вы отклонили запрос в кошельке, дождитесь истечения его срока перед новой попыткой.
+Wait for `finalized` and the engine's confirmation. The client saves your settings in `config.toml`. If interrupted, repeat the command with the same address. If the payment status is unknown, wait for the existing transaction to resolve before signing again. If you declined the wallet prompt, let that request expire before trying again.
 
-После активации агент проверит баланс SOL и WSOL, проведёт локальные пробы и откроет дашборд. На эти пробы требуется **0 SOL и 0 WSOL**. [Первый запуск](LOCAL-QUICKSTART.md#after-activation) · [Условия лицензии](LICENSE-CORE.txt)
+After activation, your agent checks SOL and WSOL balances, runs the local checks and opens the dashboard. These checks require **0 SOL and 0 WSOL**. [First local session](LOCAL-QUICKSTART.md#after-activation) · [Core license terms](LICENSE-CORE.txt)
 
 <a id="strategy-settings"></a>
-## Что можно настроить
+## Configure your strategy
 
-| Задача | Где менять |
+| Task | Where to configure it |
 |---|---|
-| Добавить поддерживаемый пул или искать пулы пары | В `[routing]` задайте адреса пулов в `pool_seeds`, пары адресов mint в `active_pairs`, предел числа пулов, глубину и допустимую комиссию. [Пример TOML](config.example.toml#L23-L33) · [Индекс пулов](src/network/indexer.rs) |
-| Выбрать маршруты | Для WSOL → A → WSOL есть `two_pool_excluded_mints`. Для WSOL → A → B → WSOL есть `stablecoin_bridges_only`. Для отбора конкретного пути или длины и изменения очередности правят `admits` и `compare` в открытой стратегии и пересобирают клиент. [Стратегия](src/strategy.rs) |
-| Выбрать размер входа | Нижняя граница — `min_amount_in_lamports`, потолок сделки — `max_trade_input_lamports`. Задать сетку до четырёх конкретных сумм можно в своей Rust-сборке через `InputPolicy::fixed_grid`. [Поля](config.example.toml#L33-L41) · [Пример сетки](examples/custom_grid_strategy.rs) |
-| Изменить пороги и лимиты | В `[routing]` — пороги до расходов и минимальный расчётный остаток после расходов, потолок входа и бюджет сетевых комиссий окна. В `[wallet]` — резерв SOL, в `target_window_seconds` — время работы. [Пример TOML](config.example.toml) · [Проверка лимитов](src/tx/tracker.rs) |
-| Настроить расходы и подключение | В `[fees]` — цена вычислительной единицы, доля и границы чаевых. В `[network]` и `[sender]` — совместимые источники данных и канал отправки. [Настройки](config.example.toml) · [Поддерживаемые подключения](STRATEGY.md#providers) |
+| Add a supported pool or discover pools for a pair | In `[routing]`, set pool addresses in `pool_seeds`, mint pairs in `active_pairs`, and the pool count, depth and fee limits. [Example TOML](config.example.toml#L23-L33) · [Pool index](src/network/indexer.rs) |
+| Select routes | `two_pool_excluded_mints` applies to WSOL → A → WSOL. `stablecoin_bridges_only` applies to WSOL → A → B → WSOL. To select a specific path or route length, or change the evaluation order, edit `admits` and `compare` in the open strategy and rebuild the client. [Strategy source](src/strategy.rs) |
+| Choose input sizes | `min_amount_in_lamports` is the minimum and `max_trade_input_lamports` is the per-trade ceiling. A custom Rust build can specify up to four exact inputs using `InputPolicy::fixed_grid`. [Configuration](config.example.toml#L33-L41) · [Fixed-grid example](examples/custom_grid_strategy.rs) |
+| Set thresholds and limits | In `[routing]`, set the gross threshold, the minimum estimated gain after costs, the input ceiling and the session's network-fee budget. Set the SOL reserve in `[wallet]` and the window duration in `target_window_seconds`. [Example TOML](config.example.toml) · [Limit checks](src/tx/tracker.rs) |
+| Set fees and connections | `[fees]` controls the compute-unit price, tip share and tip bounds. `[network]` and `[sender]` select compatible data sources and the submission channel. [Configuration](config.example.toml) · [Supported connections](STRATEGY.md#providers) |
 
-Котировщик, оптимизатор и сборщик с подписью поставляются в бинарном ядре. Для нового типа DEX или изменения ABI нужна совместимая версия ядра. [Граница открытого кода](ENGINE.md) · [Примеры настройки стратегии](STRATEGY.md)
+The quote engine, optimizer and transaction builder with local signing are supplied as a compiled core. Supporting a new DEX type or a changed DEX ABI requires a compatible core release. [Open and closed components](ENGINE.md) · [Strategy examples](STRATEGY.md)
 
-## Как маршрут доходит до блока
+## From a pool update to a block
 
-В штатном профиле движок собирает два или три обмена в одну транзакцию и подписывает её на машине покупателя. Для отправки через Jito он вызывает `sendTransaction` с `bundleOnly=true`. После отправки исход отслеживается по подписи. [Отправитель](src/network/sender.rs) · [Сверка результата](src/tx/tracker.rs)
+The default profile builds two or three swaps into one transaction and signs it on the buyer's machine. The sender calls Jito `sendTransaction` with `bundleOnly=true`. After submission the engine tracks the outcome by transaction signature. [Sender](src/network/sender.rs) · [Settlement tracker](src/tx/tracker.rs)
 
 ```mermaid
 flowchart TD
-    G["Обновления счетов · Yellowstone gRPC"] --> Q["Расчёт маршрутов через 2 или 3 пула"]
-    S["Дополнительный сигнал · ShredStream"] -.-> Q
-    Q --> R{"Маршрут проходит правила стратегии?"}
-    R -->|Нет| K["Запись причины пропуска"]
-    R -->|Да| T["Сборка и локальная подпись"]
+    G["Account updates · Yellowstone gRPC"] --> Q["Quote routes through 2 or 3 pools"]
+    S["Optional signal · ShredStream"] -.-> Q
+    Q --> R{"Does the route meet the strategy rules?"}
+    R -->|No| K["Record the reason for skipping"]
+    R -->|Yes| T["Build and sign locally"]
     T --> J["Jito · sendTransaction · bundleOnly=true"]
-    J --> C["Сверка по подписи"]
-    C --> A["Исполнено в блоке"]
-    C --> E["Откат в блоке · списана сетевая комиссия"]
-    C --> X["Подтверждённое истечение"]
+    J --> C["Track the signature"]
+    C --> A["Executed in a block"]
+    C --> E["Reverted in a block · network fee charged"]
+    C --> X["Expiry verified"]
 ```
 
-Ответ Jito подтверждает приём. Пока сверка не установила исполнение, ошибку в блоке или истечение срока действия blockhash, исход остаётся открытым. [Как движок учитывает исходы](ENGINE.md)
+A Jito acknowledgement confirms receipt. The outcome stays open until the tracker establishes execution, an error in a block or blockhash expiry. [How settlement works](ENGINE.md)
 
-### Измеренная задержка до отправки
+### Measured time to submission
 
-В исторической выборке движка было **313 отправок по 126 разным направленным маршрутам**. Обе строки измеряют время на машине отправителя до начала HTTP POST. Приём сервером и включение в блок происходят позже.
+Across a historical sample the engine submitted **313 transactions on 126 distinct directed pool routes**. Both measurements below end when the local sender starts its HTTP POST. Server receipt and block inclusion happen later.
 
-| От какого события считали | Отправок | Медиана | Разброс |
+| Start event | Submissions | Median | Distribution |
 |---|---:|---:|---|
-| Получение кадра gRPC | 310 | **8,759 мс** | Минимум 0,971 мс · P95 29,982 мс |
-| Получение UDP-пакета ShredStream | 3 | **11,678 мс** | 8,259 / 11,678 / 18,848 мс |
+| gRPC frame received | 310 | **8.759 ms** | Minimum 0.971 ms · P95 29.982 ms |
+| ShredStream UDP packet received | 3 | **11.678 ms** | All three observations: 8.259 / 11.678 / 18.848 ms |
 
-На одном трёхпуловом пакете размером 809 байт сборка сообщения заняла 0,348 мс, подпись и сериализация — 0,147 мс, вместе **0,495 мс**. На другом пакете одна сборка заняла 0,632 мс.
+For one 809-byte, three-pool transaction, message building took 0.348 ms and signing and serialization took 0.147 ms, or **0.495 ms** together. On another transaction, building the message alone took 0.632 ms.
 
-Сверка этих 313 отправок по сети дала **2 успешных исполнения, 277 откатов в блоке и 34 истечения**. Задержка и исход зависят от инфраструктуры и состояния рынка. Покупатель может повторить замеры на своём хосте. [Что можно проверить самостоятельно](VERIFICATION.md)
+Reconciliation of those submissions found **2 successful executions, 277 in-block reverts and 34 expiries**. The host, network and market state affect both timing and outcome. Buyers can repeat the measurements on their own infrastructure. [What you can verify](VERIFICATION.md)
 
 <a id="launch-costs"></a>
-## Развёртывание
+## Deployment
 
-Локальные пробы используют готовый движок и публичный RPC. Для боевой торговли нужны совместимый Mainnet HTTPS RPC, живой поток Yellowstone gRPC, канал отправки, собственный роутер и подготовленный кошелёк. ShredStream можно подключить дополнительно для ранних сигналов. Для круглосуточной работы подойдёт Linux-хост или VPS с короткой измеренной задержкой до выбранных узлов данных и отправки. [Локальный старт](LOCAL-QUICKSTART.md) · [Подготовка live](SKILL.md#deployment) · [Инфраструктура и расходы](BUYER-COSTS.md) · [Пресеты](presets/)
+Local checks use the supplied engine and a public RPC. Live trading requires compatible Mainnet HTTPS RPC, a live Yellowstone gRPC stream, a submission channel, your own router and a prepared wallet. ShredStream can supply additional early signals. For continuous operation, use a Linux host or VPS with low measured latency to your chosen data and submission endpoints. [Local setup](LOCAL-QUICKSTART.md) · [Live setup](SKILL.md#deployment) · [Infrastructure and costs](BUYER-COSTS.md) · [Presets](presets/)
 
-После проб агент проверяет, что панель показывает нужную сессию, и открывает её на вашем рабочем столе. Для повторного просмотра достаточно сохранённого журнала. [Инструкция](LOCAL-QUICKSTART.md#dashboard) · [Запуск панели](scripts/start-dashboard.py)
+After the local checks, your agent opens the dashboard on your desktop and verifies that it shows the intended session. To view it again later, you only need the saved journal. [Dashboard guide](LOCAL-QUICKSTART.md#dashboard) · [Dashboard launcher](scripts/start-dashboard.py)

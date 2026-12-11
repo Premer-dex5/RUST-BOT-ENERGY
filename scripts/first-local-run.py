@@ -165,21 +165,21 @@ def trading_next_step(activation_status, signer, wallet):
     if activation_status != "verified":
         return None
     if signer == "payer_mismatch" or wallet.get("activation") == "payer_mismatch":
-        return "Сверьте выбранный адрес с wallet.payer и локальным подписантом оплаченного кошелька."
+        return "Check the selected address against wallet.payer and the local signer for the licensed wallet."
     if signer == "not_checked":
-        return "Сверьте адрес локального подписанта с wallet.payer. Если путь ещё неизвестен, спросите только путь к файлу на устройстве покупателя."
+        return "Compare the local signer address with wallet.payer. If the file location is unknown, ask only for its path on the buyer's device."
     if signer == "cli_unavailable":
-        return "Проверьте доступность solana-keygen в Linux покупателя и повторите локальную сверку адреса."
+        return "Make sure solana-keygen is available in the buyer's Linux environment and repeat the local address check."
     if signer != "file_pubkey_matches":
-        return "Проверьте путь, формат и права указанного локального файла подписи и повторите сверку его публичного адреса."
+        return "Check the path, format and permissions of the local signer file. Then verify its public address again."
     if wallet.get("status") != "observed":
-        return "Повторите чтение финализированных SOL и WSOL через scripts/wallet-readiness.py с активированной конфигурацией."
-    return "Покажите остатки, резерв и выбранный вход. Если покупатель переходит к торговле, проверьте его подключения и роутер и составьте смету через prepare_wallet без --execute."
+        return "Read the finalized SOL and WSOL balances again with scripts/wallet-readiness.py using the activated configuration."
+    return "Show the balances, reserve and selected input. Before live trading, check the connections and router and use prepare_wallet without --execute to get a cost estimate."
 
 
 def units(lamports):
     if lamports is None:
-        return "нет оценки"
+        return "no estimate"
     whole, fraction = divmod(lamports, 1_000_000_000)
     return f"{whole}.{fraction:09d}".rstrip("0").rstrip(".")
 
@@ -198,23 +198,23 @@ def wallet_readiness(report, config, expected_payer, target, env, signer_status)
     if not isinstance(data, dict):
         data = {"status": "unavailable", "error": result["status"]}
     if result["exit_code"] == 0 and data.get("status") == "observed":
-        print(f"Кошелёк {data['payer']}, финализированный слот {data['slot']}. "
-              f"Баланс: {units(data['native_sol_lamports'])} SOL и {units(data['wsol_lamports'])} WSOL.")
-        print(f"Для торгового профиля: резерв {units(data['native_reserve_lamports'])} SOL, "
-              f"цель {units(data['target_wsol_lamports'])} WSOL, из неё осталось обернуть {units(data['wrap_lamports'])} SOL.")
+        print(f"Wallet {data['payer']}, finalized slot {data['slot']}. "
+              f"Balance: {units(data['native_sol_lamports'])} SOL and {units(data['wsol_lamports'])} WSOL.")
+        print(f"Trading profile: reserve {units(data['native_reserve_lamports'])} SOL, "
+              f"target {units(data['target_wsol_lamports'])} WSOL, still to wrap {units(data['wrap_lamports'])} SOL.")
         if data.get("wsol_unsynced_lamports"):
-            print(f"Уже внесено на WSOL-счёт и ожидает SyncNative: {units(data['wsol_unsynced_lamports'])} SOL.")
+            print(f"Deposited in the WSOL account and awaiting SyncNative: {units(data['wsol_unsynced_lamports'])} SOL.")
         minimum = data["native_topup_lower_bound_lamports"]
         if minimum > 0 and signer_status == "file_pubkey_matches":
-            print(f"Для подготовки к торговле пополните свой адрес {data['payer']} в Solana Mainnet "
-                  f"как минимум на {units(minimum)} SOL. Отдельно покупать WSOL для этой суммы не требуется.")
+            print(f"To prepare for trading, fund {data['payer']} on Solana Mainnet "
+                  f"with at least {units(minimum)} SOL. You can wrap SOL locally to meet the WSOL target.")
         elif minimum > 0:
-            print(f"Предварительный дефицит: {units(minimum)} SOL. Перед пополнением проверьте локальный подписант.")
+            print(f"Estimated shortfall: {units(minimum)} SOL. Verify the local signer before funding the wallet.")
         else:
-            print("На резерв и выбранный вход средств хватает. Пополнение по этим статьям: 0 SOL.")
-        print("Остальные счета, таблицы адресов, комиссии, чаевые и возможный деплой уточняются по плану.", flush=True)
+            print("The balance covers the reserve and selected input. Additional SOL for those items: 0.")
+        print("Use the preparation plan to check other accounts, address lookup tables, fees, tips and any deployment costs.", flush=True)
     else:
-        print(f"Состояние кошелька: {data.get('error') or data.get('status')}. Сумма пополнения не подтверждена.")
+        print(f"Wallet status: {data.get('error') or data.get('status')}. The required top-up is unknown.")
     return data
 
 
@@ -225,9 +225,9 @@ def dashboard_link(report, journal):
                                        "--journal", journal, "--no-browser"])
     url = result["stdout"].strip()
     if result["exit_code"] == 0 and re.fullmatch(r"http://127\.0\.0\.1:[0-9]+/", url):
-        print(f"Открыть дашборд этого прогона: {url}", flush=True)
+        print(f"Open the dashboard for this session: {url}", flush=True)
         return {"status": "ready", "url": url}
-    print(f"Дашборд недоступен. Сохранён журнал: {journal}", flush=True)
+    print(f"Dashboard unavailable. Saved journal: {journal}", flush=True)
     return {"status": "unavailable", "url": None}
 
 
@@ -263,16 +263,16 @@ def main():
         return 2
     summary["activation"], payer = activation(args.config)
     print(f"Integrity: passed. Activation: {summary['activation']}", flush=True)
-    print("Для локальных проб нужно 0 SOL и 0 WSOL.", flush=True)
+    print("Local checks require 0 SOL and 0 WSOL.", flush=True)
     signer = local_signer(args.signer_file, payer, args.expect_payer, keygen)
     summary["local_signer"] = signer
     if signer == "file_pubkey_matches":
-        print("Публичный адрес локального ключа совпал с лицензией. После согласованного старта live "
-              "бот сам подписывает допущенные сделки.", flush=True)
+        print("The local signer address matches the license. Once a live session is approved, "
+              "the bot can sign eligible transactions locally.", flush=True)
     elif signer == "not_checked":
-        print("Локальный подписант не проверялся. Для проверки передайте --signer-file с путём в Linux.", flush=True)
+        print("Local signer not checked. Pass --signer-file with its Linux path to verify it.", flush=True)
     else:
-        print(f"Проверка локального подписанта: {signer}. Локальные пробы продолжатся.", flush=True)
+        print(f"Local signer check: {signer}. Local checks will continue.", flush=True)
     if summary["activation"] == "verified":
         summary["wallet"] = wallet_readiness(report, args.config.absolute(), args.expect_payer,
                                             args.target_wsol_lamports, network, signer)
@@ -281,7 +281,7 @@ def main():
     next_step = trading_next_step(summary["activation"], signer, summary["wallet"])
     if next_step:
         summary["next_step"] = next_step
-        print(f"Следующий шаг: {next_step}\nПамятка агенту: LOCAL-QUICKSTART.md#after-activation", flush=True)
+        print(f"Next step: {next_step}\nAgent guide: LOCAL-QUICKSTART.md#after-activation", flush=True)
     offline = [("version", [ENGINE, "--version"]), ("quote-self-check", [ROOT / "bin/musl/quote-self-check"])]
     offline.extend((name, [sys.executable, "-I", "-B", ROOT / f"tests/{name}.py"]) for name in OFFLINE_TESTS)
     for name, command in offline:
