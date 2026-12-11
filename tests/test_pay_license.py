@@ -253,6 +253,54 @@ class Order(unittest.TestCase):
         self.assertFalse((self.path.parent/"license.token").exists())
         self.assertEqual(self.sent, [])
 
+    def test_expiry_proof_survives_restart_but_never_supersedes_a_new_pending_request(self):
+        wait = BLOCK["blockhash"] + ":120"
+        def proof(checkout, request=wait):
+            return checkout.refresh(waiting=request).get("cleared_request")
+
+        self.assertIsNone(proof(self.co))
+        self.ready()
+        self.assertIsNone(proof(self.co))
+        self.height += 1
+        self.state.side_effect = OSError("offline")
+        self.assertRaises(OSError, proof, self.co)
+        self.assertEqual(self.reopen().pending["last"], 120)
+        self.state.side_effect = None
+        self.assertEqual(self.co.refresh(force=True)["status"], "expired")
+        other = self.reopen()
+        self.assertEqual(proof(other), wait)
+        self.state.assert_called_with(T, 151)
+        self.assertNotIn("cleared_request", other.refresh())
+        self.assertIsNone(proof(other, BLOCK["blockhash"] + ":119"))
+        with patch.dict(BLOCK, blockhash=c.encode(bytes([8])*32), lastValidBlockHeight=150):
+            ready = other.refresh(prepare=True)
+            self.assertEqual((ready["status"], ready["last_valid_height"]), ("ready", 150))
+            self.assertIsNone(proof(other))
+            self.assertIsNone(proof(self.reopen(), "waiting"))
+            self.assertEqual(other.refresh(prepare=True)["status"], "pending")
+            hint = dict(payer=PAYER, signature=c.encode(bytes([3])*64))
+            other.submit(hint)
+            other.submit(dict(hint, blockhash=wait.split(":")[0]))
+            self.assertNotIn("signature", other.pending)
+            other.submit(dict(hint, blockhash=BLOCK["blockhash"]))
+            self.assertEqual(other.pending["signature"], hint["signature"])
+            self.height = 151
+            self.assertIsNone(proof(other))
+            self.assertEqual(proof(other), wait)
+        self.assertEqual(self.sent, [])
+
+    def test_legacy_expired_journal_requires_a_fresh_finalized_observation(self):
+        self.co.record("expired", amount=c.LEGACY_PRICE)
+        other = self.reopen()
+        self.assertNotIn("cleared_request", other.refresh())
+        self.state.return_value = dict(T, status="unavailable")
+        self.assertNotIn("cleared_request", other.refresh(waiting="waiting"))
+        self.state.return_value = SNAP
+        self.assertEqual(other.refresh(waiting="waiting")["cleared_request"], "waiting")
+        self.state.assert_called_with(T, 151)
+        self.assertNotIn("cleared_request", other.refresh(waiting=BLOCK["blockhash"] + ":120"))
+        self.assertEqual(self.sent, [])
+
     def test_signed_wire_must_match(self):
         raw = self.ready()
         signed = bytes([1])*65 + raw[65:]

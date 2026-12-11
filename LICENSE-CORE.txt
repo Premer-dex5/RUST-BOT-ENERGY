@@ -1,8 +1,10 @@
-Solana Arb Pro compiled core · Distribution terms
+RUST BOT ENERGY · Solana Arb Pro compiled core distribution terms
 
 The publisher grants recipients permission to download the unmodified distributed core, link it with the open shell, and use the offline checks and observation modes included in that distribution. The unmodified public package may be redistributed intact with its notices.
 
-A single USDC payment at the product price shown on the individual Solana checkout grants a perpetual tier 1 license to use the distributed core's live signer for the buyer's named public payer key. The Solana Mainnet licensing program records new activations on chain for that payer. Previously issued signed claims remain bound to their named payer. No paid renewals are required. Existing activations and their original purchase terms remain in effect.
+A new perpetual tier 1 license for one wallet costs 299 USDC, paid once on Solana Mainnet. It authorizes the distributed core's live signer for the buyer's named public payer key. There is no renewal fee. The checkout shows the network fee and the license record deposit separately in SOL.
+
+Approve the purchase in the activation wallet. The licensing program transfers the USDC and creates the license record for that wallet in one transaction. A direct USDC transfer to the recipient does not activate a license. Existing activations retain their original terms. Previously issued signed licenses remain bound to their named payer.
 
 The publisher's fee on trading under this license is 0%. The supplied on-chain router charges no separate protocol fee. Support for new DEXes and changes to DEX ABIs is delivered in separate core releases.
 

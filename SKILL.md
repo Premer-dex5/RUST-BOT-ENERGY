@@ -38,7 +38,7 @@ Start when the buyer asks. They need x86-64 Linux or x86-64 WSL2, Python 3.11+ w
 
 **Resume an interrupted activation.** While the process is running, reopen the same local link. If it has stopped, repeat the command using the same public address and configuration. After reinstalling, use the same address in the clean copy. The client checks the finalized license record for that wallet. If a previous transaction is still being checked, its outcome is unknown, or RPC is unavailable, establish the first outcome before considering another payment. If the buyer declined the wallet prompt, wait for that request to expire before trying again. [Verification without payment](ENGINE.md#onchain-license) · [Payment profile](deployment/license-payment.json)
 
-**Legacy `arb1.` licenses.** Retain the original `config.toml` or `license.token` and use the registered address. Keep these files on the buyer's machine and avoid printing their contents. If legacy verification fails, identify the cause before discussing another purchase. [Payment client](scripts/pay_license.py) · [License terms](LICENSE-CORE.txt)
+**Legacy `arb1.` licenses.** Use the registered address and restore either the original `config.toml` containing the signed token or `license.token`. Keep these files on the buyer's machine and avoid printing their contents. If both files are missing, look for a backup before opening a new checkout. A wallet address or a past transfer receipt alone cannot recover this token. If verification fails, identify the cause before discussing another purchase. [Payment client](scripts/pay_license.py) · [License terms](LICENSE-CORE.txt)
 
 ## Immediately after activation
 

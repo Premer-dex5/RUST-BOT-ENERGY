@@ -116,8 +116,9 @@
     if (busy) return show('checking', busy, busy === 'signing' ? 'signingNote' : 'busy');
     if (phase === 'pending' || uncertain || sending) {
       $('refresh').hidden = false;
-      const message = notice === 'cancelled' || notice === 'disconnected' ? 'closed' : uncertain ? 'unknown' : 'waitNote';
-      return show('pending', 'checkingOrder', message, null, uncertain ? 'warning' : '');
+      const message = notice === 'cancelled' || notice === 'disconnected' ? 'closed'
+        : notice === 'unknown' || (uncertain && phase !== 'pending') ? 'unknown' : 'waitNote';
+      return show('pending', 'checkingOrder', message, null, message === 'unknown' ? 'warning' : '');
     }
     if (phase === 'checking') return show('checking', 'checking', 'busy');
     if (phase === 'invalid') return show('unavailable', 'disabled', 'invalid', null, 'warning');
@@ -219,6 +220,7 @@
     checkTerms(data);
     insist(data.status === 'ready' && data.amount === AMOUNT && address(data.source) && data.destination === DESTINATION &&
       data.deposit === invoice.deposit && data.fee === invoice.fee &&
+      Number.isSafeInteger(data.last_valid_height) && data.last_valid_height > 0 &&
       typeof data.transaction === 'string' && data.transaction.length === 504);
     let bytes;
     try { bytes = Uint8Array.from(atob(data.transaction), c => c.charCodeAt(0)); }
@@ -250,14 +252,14 @@
       return value;
     } finally { clearTimeout(timeout); }
   }
-  function track(flag) {
-    uncertain = flag;
+  function track(request) {
+    uncertain = request;
     try {
-      if (flag) sessionStorage.setItem('rbe-' + invoice.payer, 'waiting');
+      if (request) sessionStorage.setItem('rbe-' + invoice.payer, request);
       else sessionStorage.removeItem('rbe-' + invoice.payer);
     } catch { /* The local service also records pending transactions. */ }
   }
-  function useState(data) {
+  function useState(data, reconciled) {
     if (data?.status === 'unavailable' || data?.status === 'checking') {
       phase = data.status;
       return;
@@ -268,13 +270,14 @@
         Number.isSafeInteger(data.fee) && data.fee > 0);
     }
     if (!invoice) {
-      try { uncertain = sessionStorage.getItem('rbe-' + data.payer) === 'waiting'; } catch { /* Optional hint. */ }
+      try { uncertain = sessionStorage.getItem('rbe-' + data.payer); } catch { /* Optional hint. */ }
     }
     invoice = {...invoice, ...data};
     phase = data.status;
-    if (['active','expired','failed','pending'].includes(phase)) {
+    if (phase === 'active' || (uncertain && reconciled === uncertain && data.cleared_request === uncertain
+        && ['unpaid','insufficient'].includes(phase))) {
       track(false);
-      if (phase !== 'pending') notice = '';
+      notice = '';
     }
     if (phase === 'active') forget();
   }
@@ -289,8 +292,9 @@
     const request = ++revision;
     clearTimeout(timer);
     try {
-      const data = await api('status');
-      if (request === revision) useState(data);
+      const waiting = uncertain;
+      const data = waiting ? await api('reconcile', {payer:invoice.payer, waiting}) : await api('status');
+      if (request === revision) useState(data, waiting);
     } catch (e) {
       if (request === revision) phase = e.message === 'inconsistent-checkout' ? 'invalid' : 'unavailable';
     }
@@ -301,7 +305,7 @@
     clearTimeout(timer);
     revision++;
     const wallet = selected, payer = invoice.payer;
-    let broadcastPossible = false, prepared = false;
+    let broadcastPossible = false, prepared = false, attempt;
     busy = 'prepare';
     notice = '';
     render();
@@ -310,6 +314,8 @@
       if (request.status !== 'ready') { useState(request); return; }
       prepared = true;
       const bytes = checkWire(request);
+      const blockhash = base58(bytes.slice(325,357));
+      attempt = blockhash + ':' + request.last_valid_height;
       const account = wallet.accounts.find(a => a.address === payer);
       if (!bound || selected !== wallet || !account || base58(account.publicKey) !== payer) {
         forget(); notice = 'mismatch'; return;
@@ -330,25 +336,25 @@
         payload = {payer, signed: btoa(String.fromCharCode(...signed))};
       } else {
         broadcastPossible = true;
-        track(true);
+        track(attempt);
         const [output] = await wallet.features[SEND].signAndSendTransaction(input);
         if (!(output.signature instanceof Uint8Array) || output.signature.length !== 64) throw Error();
-        payload = {payer, signature: base58(output.signature)};
+        payload = {payer, signature: base58(output.signature), blockhash};
       }
       busy = '';
       sending = true;
       broadcastPossible = true;
-      track(true);
+      track(attempt);
       render();
       const reply = await api('submit',payload);
       if (['active','expired','failed'].includes(reply.status) && reply.program) useState(reply);
       else {
         phase = 'pending';
-        if (reply.status === 'pending') track(false);
       }
     } catch(e) {
       if (sending || (broadcastPossible && e?.code !== 4001)) {
-        track(true);
+        track(attempt);
+        notice = 'unknown';
         phase = 'pending';
       } else {
         track(false);

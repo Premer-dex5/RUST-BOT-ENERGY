@@ -4,7 +4,7 @@
 
 ![RUST BOT ENERGY · Solana atomic arbitrage engine](dashboard/repository-header.svg)
 
-**A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. A **299 USDC lifetime license for one wallet** lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
+**A Rust engine for your own Solana arbitrage bot.** Choose the pools, input sizes and rules for your strategy. The engine quotes two- and three-swap cycles after costs. You can try the quote engine on fresh Mainnet data for free. **Pay 299 USDC once for a lifetime license for one wallet.** The license lets you use your strategy in live mode, sign locally, submit an atomic transaction and track its outcome on chain.
 
 **0.1.3-rc1** · Linux x86-64 and WSL2 x86-64 · [Check the engine](#check-the-engine-before-purchase) · [Download the archive](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/download/v0.1.3-rc1-public.10/solana-arb-pro-release.tar.gz) · [Release and checksums](https://github.com/Premer-dex5/RUST-BOT-ENERGY/releases/tag/v0.1.3-rc1-public.10) · [Agent guide](SKILL.md) · [Buy or restore](#license-payment) · [Strategy settings](#strategy-settings) · [Costs](BUYER-COSTS.md)
 
@@ -50,7 +50,7 @@ Choose a dedicated [bot wallet](LOCAL-QUICKSTART.md#wallet) in a browser extensi
 python3 scripts/pay_license.py --config config.toml --payer PUBKEY
 ```
 
-**Already licensed?** Use this release to restore a license purchased at the previous price with the same wallet. The client checks Solana Mainnet and restores access without charging you again. Keep the original `config.toml` or `license.token` if you have a license issued in the earlier format. [Restore an activation](SKILL.md#activation)
+**Already licensed?** Run the same command with the original wallet. For an on-chain purchase, the client can recover the finalized license record even on a fresh installation. If your license was issued as a signed `arb1.` token, restore the original `config.toml` containing the token or the `license.token` file from your backup. The wallet address and a transfer receipt alone cannot recover that older token. [Restore an activation](SKILL.md#activation)
 
 **Buying a new license?** Open the local checkout link printed by the command on the same computer. Check that the price is **299 USDC** and that the **Recipient** address matches `merchant` in the [published payment settings](deployment/license-payment.json). Check your activation wallet, Solana Mainnet and the SOL costs shown separately. When those details match, **you approve the payment in your own wallet**. Your agent needs only your public address for checkout.
 

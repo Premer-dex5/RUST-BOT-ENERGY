@@ -24,3 +24,8 @@ SOFTWARE.
 Scope: this grant applies to the project's open-source files. The compiled
 arb-core implementation and its copy embedded in the convenience executables
 are covered by LICENSE-CORE.txt. Third-party components retain their licenses.
+
+For the compiled RUST BOT ENERGY core, a one-time payment of 299 USDC on
+Solana Mainnet buys a perpetual live license for one wallet. There is no
+renewal fee. Network fees and the license record deposit are separate and
+payable in SOL. See LICENSE-CORE.txt for the terms of the compiled core.

@@ -219,6 +219,7 @@ class Checkout:
         self.done = threading.Event()
         self.cache, self.cached_at = None, 0
         self.pending = None
+        self.expired = None
         try:
             row = json.loads(private_read(journal))
         except FileNotFoundError:
@@ -234,11 +235,18 @@ class Checkout:
                     and type(row["amount"]) is int and row["amount"] in chain.LICENSE_PRICES,
                     "Cannot determine the last request lifetime.")
             self.pending = row
+        elif row["phase"] == "expired":
+            # Older clients saved only the terminal phase, sometimes with the price.
+            if any(k in row for k in ("blockhash", "last", "slot")):
+                require(chain.decode(row["blockhash"]) and type(row["last"]) is int and row["last"] > 0
+                        and type(row["slot"]) is int and row["slot"] > 0, "Invalid expiry record.")
+            self.expired = row
 
     def record(self, phase, **fields):
         row = dict(payer=self.payer, program=chain.PROGRAM, genesis=chain.GENESIS, phase=phase, **fields)
         write_private(self.journal, json.dumps(row, separators=(",",":")).encode())
         self.pending = row if phase == "pending" else None
+        self.expired = row if phase == "expired" else None
         self.cache = None
 
     def finish(self):
@@ -248,40 +256,62 @@ class Checkout:
         self.done.set()
         return dict(self.t, status="active")
 
-    def refresh(self, force=False, prepare=False):
+    def refresh(self, force=False, prepare=False, waiting=None):
         if self.done.is_set():
             return dict(self.t, status="active")
         age = time.monotonic() - self.cached_at
-        if not force and not prepare and self.cache and age < (2 if self.pending else 10):
+        if not force and not prepare and not waiting and self.cache and age < (2 if self.pending else 10):
             return self.cache
-        epoch = chain.rpc("getEpochInfo", [chain.FINAL]) if self.pending else None
-        state = chain.decision(self.t, epoch["absoluteSlot"] if epoch else 0)
+        epoch = chain.rpc("getEpochInfo", [chain.FINAL]) if self.pending or (waiting and self.expired) else None
+        min_slot = (self.expired or {}).get("slot", 0)
+        state = chain.decision(self.t, max(min_slot, epoch["absoluteSlot"] if epoch else 0))
         if state["status"] == "active":
             return self.finish()
+        if state["status"] == "unavailable":
+            return self.remember(state)
         if self.pending:
             if epoch["blockHeight"] <= self.pending["last"]:
                 return self.remember(dict(state, status="pending", amount=self.pending["amount"],
                                           signature=self.pending.get("signature"),
                                           fee=self.pending["fee"], deposit=self.pending["deposit"]))
             previous_amount = self.pending["amount"]
-            self.record("expired", amount=previous_amount)
+            self.record("expired", amount=previous_amount, blockhash=self.pending["blockhash"],
+                        last=self.pending["last"], slot=epoch["absoluteSlot"])
             return self.remember(dict(state, status="expired", amount=previous_amount))
-        if state["status"] == "unavailable":
-            return self.remember(state)
         invoice, block, message = chain.quote(self.t, state)
         invoice["required_sol"] = invoice["fee"] + invoice["deposit"] + invoice["reserve"]
         if not prepare or invoice["status"] != "unpaid":
-            return self.remember(invoice)
+            self.remember(invoice)
+            if waiting and self.expired and self.covers_expired_request(waiting, epoch["blockHeight"]):
+                # This answer belongs only to a fresh reconciliation. Never cache the proof.
+                return dict(invoice, cleared_request=waiting)
+            return invoice
         require(config_values(private_read(self.path, public_config=True)) == (self.payer, ""),
                 "The local configuration changed. Restart the checkout.")
         if self.cache and self.cache.get("status") == "unpaid":
             require((invoice["fee"],invoice["deposit"]) == (self.cache.get("fee"),self.cache.get("deposit")),
                     "Refresh the displayed fee and deposit before continuing.")
         raw = bytes([1]) + bytes(64) + message
+        last = block["lastValidBlockHeight"]
+        require(type(last) is int and last > (self.expired or {}).get("last", 0)
+                and block["blockhash"] != (self.expired or {}).get("blockhash"), "Refresh the request lifetime.")
         chain.simulate(self.t, raw)
-        self.record("pending", blockhash=block["blockhash"], last=block["lastValidBlockHeight"],
+        self.record("pending", blockhash=block["blockhash"], last=last,
                     fee=invoice["fee"], deposit=invoice["deposit"], amount=invoice["amount"])
-        return dict(invoice, status="ready", transaction=chain.b64(raw))
+        return dict(invoice, status="ready", last_valid_height=last, transaction=chain.b64(raw))
+
+    def covers_expired_request(self, waiting, height):
+        # A legacy tab had no request ID. The current journal must still be terminal.
+        if waiting == "waiting":
+            return height > self.expired.get("last", 0)
+        blockhash, _, last = waiting.partition(":")
+        require(chain.decode(blockhash) and re.fullmatch(r"[1-9][0-9]{0,15}", last), "Invalid request lifetime.")
+        last = int(last)
+        saved = self.expired
+        if "blockhash" not in saved or height <= max(last, saved["last"]):
+            return False
+        # A later terminal request also covers an earlier blockhash whose lifetime has elapsed.
+        return last == saved["last"] if blockhash == saved["blockhash"] else last < saved["last"]
 
     def remember(self, state):
         self.cached_at = time.monotonic()
@@ -301,8 +331,13 @@ class Checkout:
                     and wire[65:] == expected, "Wallet changed the licensed transaction.")
             signature = chain.encode(wire[1:65])
         else:
-            require(set(body) == {"payer","signature"} and any(chain.decode(body["signature"],64)),
+            require(set(body) in ({"payer","signature"}, {"payer","signature","blockhash"})
+                    and any(chain.decode(body["signature"],64)),
                     "Expected the wallet transaction signature.")
+            # An old wallet callback can arrive after a later attempt has opened. Unbound hints
+            # need no delivery: signAndSend already submitted, and the finalized PDA decides.
+            if body.get("blockhash") != self.pending["blockhash"]:
+                return state
             signature = body["signature"]
         pending = self.pending
         self.record("pending", blockhash=pending["blockhash"], last=pending["last"],
@@ -350,7 +385,7 @@ def handler_for(checkout, prefix):
             if not post and op in assets:
                 file, mime = assets[op]
                 return self.reply(200, (ROOT / "checkout" / file).read_bytes(), mime)
-            if (post and op not in ("prepare","submit")) or (not post and op != "status"):
+            if (post and op not in ("prepare","submit","reconcile")) or (not post and op != "status"):
                 return self.reply(404, {})
             try:
                 if post:
@@ -362,7 +397,12 @@ def handler_for(checkout, prefix):
                     body = json.loads(self.rfile.read(length))
                     require(isinstance(body, dict) and body.get("payer") == checkout.payer, "Payer mismatch.")
                 with checkout.lock:
-                    answer = checkout.submit(body) if op == "submit" else checkout.refresh(prepare=op=="prepare")
+                    if op == "reconcile":
+                        require(isinstance(body.get("waiting"), str) and 1 <= len(body["waiting"]) <= 64,
+                                "Invalid request to reconcile.")
+                        answer = checkout.refresh(waiting=body["waiting"])
+                    else:
+                        answer = checkout.submit(body) if op == "submit" else checkout.refresh(prepare=op=="prepare")
             except (OSError, ValueError, KeyError, TypeError, IndexError, CheckoutError, subprocess.SubprocessError):
                 return self.reply(503, {"status":"unavailable","error":"Check the existing license and retry. Do not transfer manually."})
             return self.reply(200, answer)
