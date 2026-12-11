@@ -3,7 +3,7 @@
 import argparse
 import contextlib
 import fcntl
-import getpass
+from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
@@ -19,7 +19,6 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
-import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "bin/musl/verify_license"
@@ -178,13 +177,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 HTTP = urllib.request.build_opener(NoRedirect())
 
 
-def post(origin, endpoint, data, *, invitation=None):
-    if endpoint not in ("/api/order", "/api/claim") or (invitation is not None and endpoint != "/api/order"):
+def post(origin, endpoint, data):
+    if endpoint not in ("/api/order", "/api/claim"):
         raise CheckoutError("Invalid checkout endpoint.")
     request = urllib.request.Request(origin + endpoint, data=json.dumps(data).encode(), method="POST",
                                      headers={"Content-Type": "application/json", "Accept": "application/json"})
-    if invitation is not None:
-        request.add_unredirected_header("Authorization", "Bearer " + invitation)
     try:
         with HTTP.open(request, timeout=15) as result:
             status = result.status
@@ -193,19 +190,23 @@ def post(origin, endpoint, data, *, invitation=None):
         if error.code in (429, 500, 502, 503, 504):
             error.close()
             raise TemporaryServiceError(f"Order service returned HTTP {error.code}. Resume the same order.") from None
-        if error.code == 401 and endpoint == "/api/order":
+        if error.code in (401, 403) and endpoint == "/api/order":
             error.close()
-            return 401, {}
-        if error.code == 403 and endpoint == "/api/order":
-            error.close()
-            raise CheckoutError("This invitation cannot open a new order. Keep the original receipt.") from None
+            raise CheckoutError("Invoice not opened. Do not pay again. Keep the receipt and retry the same command later.") from None
         if error.code == 410:
             error.close()
-            raise CheckoutError("This order is closed. Do not pay again. Keep the receipt.") from None
+            raise CheckoutError("This license has been revoked. Do not pay again. Keep the receipt.") from None
         if error.code == 409 and endpoint == "/api/order":
-            error.close()
-            raise CheckoutError("The order conflicts with an existing checkout. Do not pay again. "
-                                "Resume the original order with its local receipt.") from None
+            with error:
+                try:
+                    conflict = json.loads(error.read(8193))
+                except (UnicodeError, ValueError):
+                    conflict = {}
+            if isinstance(conflict, dict) and str(conflict.get("error", "")).startswith("This wallet already has a paid license."):
+                raise CheckoutError("This wallet already has a paid license. Do not pay again. "
+                                    "Restore the original receipt or activated configuration.") from None
+            raise CheckoutError("An existing checkout conflicts with this request. Do not pay again. "
+                                "Restore the original receipt.") from None
         if error.code == 409 and endpoint == "/api/claim":
             with error:
                 status, body = error.code, error.read(8193)
@@ -226,7 +227,7 @@ def post(origin, endpoint, data, *, invitation=None):
     return status, payload
 
 
-def service_origin():
+def checkout_profile():
     profile = json.loads((ROOT / "deployment/license-payment.json").read_text())
     origin = profile["order_service"]
     u = urllib.parse.urlsplit(origin)
@@ -237,31 +238,10 @@ def service_origin():
             u.username is not None or u.password is not None or u.query or u.fragment or
             re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]+)?(?:/[A-Za-z0-9_-]+)*", origin) is None):
         raise CheckoutError("The package does not specify a valid HTTPS checkout address.")
-    return origin
-
-
-def read_invitation(origin, invite_file):
-    automatic = invite_file is None
-    if automatic:
-        data_home = Path(os.environ.get("XDG_DATA_HOME", ""))
-        if not data_home.is_absolute():
-            data_home = Path.home() / ".local/share"
-        invite_file = data_home / "rust-bot-energy/invitations/buyer-mainnet.txt"
-    try:
-        value = private_read(invite_file).decode("ascii").strip()
-    except FileNotFoundError:
-        if not automatic:
-            raise CheckoutError("Cannot find the invitation file passed with --invite-file.") from None
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", getpass.GetPassWarning)
-                value = getpass.getpass("Paste your personal checkout invitation (hidden): ").strip()
-        except (EOFError, OSError, getpass.GetPassWarning):
-            raise CheckoutError("Open an interactive terminal or use --invite-file with an owner-private file.") from None
-    prefix = origin + "/invite#"
-    if not value.startswith(prefix) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", value[len(prefix):]):
-        raise CheckoutError("Use the complete personal invitation for this checkout address.")
-    return value[len(prefix):]
+    if type(profile.get("amount_atomic")) is not int or not 0 < profile["amount_atomic"] < 2**63:
+        raise CheckoutError("Invalid USDC price in the release profile.")
+    check_payer(profile.get("merchant"))
+    return profile
 
 
 @contextlib.contextmanager
@@ -299,10 +279,12 @@ def order_state(path, payer, origin, *, create=True):
     except FileNotFoundError:
         if not create:
             return None
-        state = {"payer": payer, "origin": origin, "receipt": secrets.token_urlsafe(32)}
+        state = {"payer": payer, "origin": origin, "receipt": secrets.token_urlsafe(32), "public_checkout": True}
         write_private(path, json.dumps(state).encode(), create=True)
     if (not isinstance(state, dict) or state.get("payer") != payer or state.get("origin") != origin or
             not isinstance(state.get("receipt"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", state["receipt"]) or
+            ("public_checkout" in state and state["public_checkout"] is not True) or
+            ("invoice" in state and (not isinstance(state["invoice"], dict) or not state.get("order_id"))) or
             ("order_id" in state and not valid_order_id(state["order_id"]))):
         raise CheckoutError("Order state does not match this wallet and seller.")
     return state
@@ -319,7 +301,122 @@ def check_terminal(status):
                             "Do not pay again. Keep this receipt until the payments have been reconciled.")
 
 
-def run(path, requested_payer, invite_file=None):
+class InvoicePage(HTMLParser):
+    """Read the fields displayed by the hosted v4 invoice."""
+    def __init__(self):
+        super().__init__()
+        self.fields = {}
+        self.links = []
+        self.end_tag = self.field = self.label = None
+        self.text = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = attrs.get("class", "").split()
+        if tag == "a" and "button" in classes:
+            self.links.append(attrs.get("href", ""))
+        if tag == "dt":
+            field = "label"
+        elif tag == "dd" and self.label:
+            field = self.label
+        elif tag == "div" and "amount" in classes:
+            field = "amount"
+        elif tag == "div" and "status" in classes:
+            field = "status"
+        else:
+            return
+        if self.end_tag:
+            raise CheckoutError("Ambiguous invoice page.")
+        self.end_tag, self.field, self.text = tag, field, []
+
+    def handle_data(self, data):
+        if self.end_tag:
+            self.text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag != self.end_tag:
+            return
+        value = " ".join("".join(self.text).split())
+        if self.field == "label":
+            self.label = value
+        else:
+            if self.field in self.fields:
+                raise CheckoutError("Duplicate invoice field.")
+            self.fields[self.field] = value
+            if tag == "dd":
+                self.label = None
+        self.end_tag = self.field = None
+
+
+def fetch_invoice(url):
+    request = urllib.request.Request(url, headers={"Accept": "text/html"})
+    with HTTP.open(request, timeout=15) as result:
+        if result.status != 200 or result.geturl() != url or result.headers.get_content_type() != "text/html":
+            raise CheckoutError("Could not verify the order page. Do not pay.")
+        data = result.read(256 * 1024 + 1)
+    if len(data) > 256 * 1024:
+        raise CheckoutError("Oversized invoice page.")
+    return data.decode("utf-8")
+
+
+def usdc_units(value):
+    match = re.fullmatch(r"(0|[1-9][0-9]{0,12})(?:\.([0-9]{1,6}))?", value)
+    if not match:
+        raise CheckoutError("Invalid invoice amount.")
+    units = int(match[1]) * 1_000_000 + int((match[2] or "").ljust(6, "0"))
+    if not 0 < units < 2**63:
+        raise CheckoutError("Invalid invoice amount.")
+    return units
+
+
+def verify_order(order, profile, state, payer):
+    if order.get("payment_policy") != "activation-wallet-v1":
+        raise CheckoutError("The service did not confirm the activation-wallet payment rule. Do not pay.")
+    if any(order.get(field) != profile[field] for field in ("network", "currency", "mint")):
+        raise CheckoutError("The invoice does not match the Solana Mainnet USDC profile. Do not pay.")
+    if ("payer" in order and order["payer"] != payer) or ("merchant" in order and order["merchant"] != profile["merchant"]):
+        raise CheckoutError("The invoice belongs to another wallet or recipient.")
+    if not valid_order_id(order.get("order_id")) or order.get("url") != f"{profile['order_service']}/order/{order['order_id']}":
+        raise CheckoutError("Invalid order page.")
+    if "order_id" in state and state["order_id"] != order["order_id"]:
+        raise CheckoutError("The order number changed. No second checkout will be opened.")
+
+
+def open_invoice_terms(url, profile, state, payer, order_id):
+    page = InvoicePage()
+    page.feed(fetch_invoice(url))
+    page.close()
+    fields = page.fields
+    if fields.get("Activation wallet") != payer or fields.get("Payment recipient") != profile["merchant"] or fields.get("Order") != order_id:
+        raise CheckoutError("The displayed wallet, recipient or invoice number does not match. Do not pay.")
+    if fields.get("status") == "Payment confirmed. Your license is ready." and not page.links:
+        return None  # The transfer finalized between the two reads. Go straight to claim.
+    if fields.get("status") != "Awaiting finalized Mainnet payment":
+        raise CheckoutError("The invoice is not open. Do not pay again.")
+    displayed, _, asset = fields.get("amount", "").rpartition(" ")
+    if asset != "USDC":
+        raise CheckoutError("The invoice does not show USDC. Do not pay.")
+    amount = usdc_units(displayed)
+    saved = state.get("invoice", {})
+    if saved and (saved.get("amount_atomic"), saved.get("merchant")) != (amount, profile["merchant"]):
+        raise CheckoutError("The saved invoice terms changed. Do not pay again.")
+    historical = state.get("order_id") == order_id and not state.get("public_checkout")
+    if not saved and not historical and amount != profile["amount_atomic"]:
+        raise CheckoutError("The invoice does not match the product price. Do not pay.")
+    # v4 also renders a Solana Pay button. Ordinary SPL payments do not need its reference.
+    if len(page.links) > 1:
+        raise CheckoutError("Ambiguous invoice payment links.")
+    if page.links:
+        link = urllib.parse.urlsplit(page.links[0])
+        params = urllib.parse.parse_qs(link.query, keep_blank_values=True, max_num_fields=16)
+        amounts = params.get("amount", [])
+        if (link.scheme != "solana" or link.netloc or link.fragment or link.path != profile["merchant"]
+                or params.get("spl-token") != [profile["mint"]] or len(amounts) != 1 or usdc_units(amounts[0]) != amount):
+            raise CheckoutError("The payment button differs from the displayed invoice. Do not pay.")
+    return {"amount_atomic": amount, "merchant": profile["merchant"], "payment_mode": "v4"}
+
+
+def run(path, requested_payer):
     try:
         configured, _ = config_values(private_read(path, public_config=True))
     except FileNotFoundError:
@@ -329,10 +426,15 @@ def run(path, requested_payer, invite_file=None):
     payer = check_payer(configured or requested_payer)
     with locked_state(payer) as (state_path, owns_lock):
         if not owns_lock:
-            origin = service_origin()
+            profile = checkout_profile()
+            origin = profile["order_service"]
             state = order_state(state_path, payer, origin, create=False)
-            if state is not None and "order_id" in state:
-                print(f"{origin}/order/{state['order_id']}", flush=True)
+            if state is not None and state.get("invoice", {}).get("payment_mode") == "v4":
+                url = f"{origin}/order/{state['order_id']}"
+                if open_invoice_terms(url, profile, state, payer, state["order_id"]):
+                    print(url, flush=True)
+                else:
+                    print("Payment confirmed. The first client is retrieving the license. Do not pay again.", flush=True)
             else:
                 print("Another local client is opening this invoice. Run the same command shortly to get its link.", flush=True)
             return
@@ -356,36 +458,31 @@ def run(path, requested_payer, invite_file=None):
         with_license(raw, payer, "placeholder")
         if not os.access(VERIFIER, os.X_OK):
             raise CheckoutError("Packaged Linux license verifier is unavailable.")
-        origin = service_origin()
+        profile = checkout_profile()
+        origin = profile["order_service"]
         state = order_state(state_path, payer, origin)
         credentials = {"payer": payer, "receipt": state["receipt"]}
         status, order = post(origin, "/api/order", credentials)
-        if status == 401:
-            if "order_id" in state:
-                raise CheckoutError("The service could not recover your recorded order. Keep its private receipt. Do not pay again.")
-            secret = read_invitation(origin, invite_file)
-            status, order = post(origin, "/api/order", credentials, invitation=secret)
-            if status == 401:
-                raise CheckoutError("Invitation not accepted. No payment link was opened.")
-        if order.get("payment_policy") != "activation-wallet-v1":
-            raise CheckoutError("The order service did not confirm the activation-wallet payment rule. "
-                                "No payment link was opened.")
-        if (order.get("network"), order.get("currency"), order.get("mint")) != ("mainnet-beta", "USDC", USDC_MINT):
-            raise CheckoutError("The invoice does not match the Solana Mainnet USDC profile. No payment link was opened.")
-        if status not in (200, 201) or not valid_order_id(order.get("order_id")):
-            raise CheckoutError("The seller could not confirm this order. Resume with the same command.")
-        order_id, url = order["order_id"], order["url"]
-        if "order_id" in state and state["order_id"] != order_id:
-            raise CheckoutError("The order number changed. No second checkout will be opened.")
-        if url != f"{origin}/order/{order_id}":
-            raise CheckoutError("Invalid order page.")
-        state["order_id"] = order_id
-        state["origin"] = origin
-        write_private(state_path, json.dumps(state).encode())
+        if status not in (200, 201):
+            raise CheckoutError("Invoice not opened. Do not pay again. Keep the receipt and retry the same command later.")
         check_terminal(order.get("status"))
         if order.get("status") not in ("open", "issued"):
             raise CheckoutError("Unknown order status. Resume the same order.")
-        print(url, flush=True)
+        verify_order(order, profile, state, payer)
+        order_id = order["order_id"]
+        terms = None
+        if order["status"] == "open":
+            if order.get("checkout_kind", "legacy") != "legacy":
+                raise CheckoutError("This checkout does not support the ordinary SPL transfer. Do not pay.")
+            terms = open_invoice_terms(order["url"], profile, state, payer, order_id)
+        if terms:
+            if "amount_atomic" in order and (type(order["amount_atomic"]) is not int or order["amount_atomic"] != terms["amount_atomic"]):
+                raise CheckoutError("The service price differs from the displayed invoice. Do not pay.")
+            state["invoice"] = terms
+        state["order_id"] = order_id
+        write_private(state_path, json.dumps(state).encode())
+        if terms:
+            print(order["url"], flush=True)
         retry_delay = 2
         while True:
             try:
@@ -410,10 +507,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("config.toml"))
     parser.add_argument("--payer", help="public Solana activation wallet (required for a new configuration)")
-    parser.add_argument("--invite-file", type=Path, help="owner-private file with the personal invitation for a new order")
     args = parser.parse_args()
     try:
-        run(args.config.absolute(), args.payer, args.invite_file)
+        run(args.config.absolute(), args.payer)
     except KeyboardInterrupt:
         parser.exit(130, "\nResume this order with the same command on this Linux account.\n")
     except (CheckoutError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
