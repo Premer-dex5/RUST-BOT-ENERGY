@@ -3,46 +3,87 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- refresh -->
-  <title>License order · RUST BOT ENERGY</title>
-  <link rel="stylesheet" href="checkout.css">
+  <meta name="referrer" content="no-referrer">
+  <title>License activation · RUST BOT ENERGY</title>
+  <link rel="stylesheet" href="./checkout.css">
+  <script defer src="./checkout.js"></script>
 </head>
 <body>
   <main>
-    <header><span class="brand">RUST BOT ENERGY</span><span class="network">Solana Mainnet</span></header>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="32" height="32" fill="none" aria-hidden="true">
+          <path d="M2 25 16 3l14 22H2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="m1 18 15-2 15-4" stroke="#9cebd0" stroke-width="2.5"/>
+          <path d="m16 16 16 2" stroke="#89c5ee" stroke-width="2"/>
+          <path d="m16 16 14 7" stroke="#e1b5b4" stroke-width="2"/>
+        </svg>
+        <span>RUST BOT <span>ENERGY</span></span>
+      </div>
+      <button id="lang" type="button" lang="ru" aria-label="Переключить на русский">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" width="17" height="17" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="3.5" ry="8"/><path d="M2 10h16"/>
+        </svg>
+        <span>RU</span>
+      </button>
+    </header>
     <article>
       <section class="summary">
-        <h1>Perpetual license</h1>
-        <p class="scope">One activation wallet</p>
-        <div class="amount"><!-- amount --><span data-preview>Invoice amount ·</span> <span>USDC</span></div>
-        <div class="status" role="status"><!-- status --><span data-preview>Checkout preview</span></div>
-        <dl>
-          <dt>Activation wallet</dt><dd><code><!-- payer --><span data-preview>Your public Solana address</span></code></dd>
-          <dt>Payment recipient</dt><dd><code><!-- merchant --><span data-preview>Seller’s Solana address</span></code></dd>
-          <dt>Order</dt><dd><code><!-- id --><span data-preview>Created for your wallet</span></code></dd>
+        <div class="network">
+          <svg width="16" height="16" viewBox="0 0 20 18" fill="currentColor" aria-hidden="true"><path d="M4 1H20L16 5H0Z M0 7H16L20 11H4Z M4 13H20L16 17H0Z"/></svg>
+          Solana Mainnet
+        </div>
+        <h1 data-i="title">Lifetime license</h1>
+        <p data-i="scope">One payment for one wallet</p>
+        <div class="price">
+          <svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+            <circle cx="18" cy="18" r="18" fill="#287bd1"/>
+            <g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+              <path d="M22 14c-1-3.8-8.5-3.4-8.5.8 0 4.3 9 1.6 9 6.3 0 4-7.8 4.7-9.3.2M18 9v2.6M18 24.7V27"/>
+              <path d="M13 6.6A12.4 12.4 0 0 0 13 29.4M23 6.6A12.4 12.4 0 0 1 23 29.4"/>
+            </g>
+          </svg>
+          <strong>49</strong> USDC
+        </div>
+        <svg class="prism" viewBox="0 0 420 90" preserveAspectRatio="none" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="glass" x1="0" x2="1" y1="0" y2="0.35">
+              <stop stop-color="#b9e8ff" stop-opacity=".04"/><stop offset=".7" stop-color="#b9e8ff" stop-opacity=".11"/><stop offset="1" stop-color="#c1ffea" stop-opacity=".22"/>
+            </linearGradient>
+          </defs>
+          <path d="m160 70 47-61 47 61z" fill="url(#glass)" stroke="#82a2b0"/>
+          <path d="M207 9 223 60 160 70M223 60l31 10" stroke="#d3f1fa" stroke-opacity=".42"/>
+          <path d="m-4 60 192-26 46 10" stroke="#e2f5fc" stroke-width="1.8"/>
+          <path d="M234 44 425 7" stroke="#f4bca3"/><path d="M234 44 425 18" stroke="#e8d39f"/>
+          <path d="m234 44 191-14" stroke="#84e3b1"/><path d="m234 44 191-2" stroke="#72e1db"/>
+          <path d="m234 44 191 12" stroke="#70bdea"/><path d="m234 44 191 26" stroke="#9f96df"/>
+        </svg>
+        <dl class="costs">
+          <div><dt data-i="deposit">License record deposit</dt><dd id="deposit">—</dd></div>
+          <div><dt data-i="fee">Network fee</dt><dd id="fee">—</dd></div>
+          <div><dt data-i="solTotal">Charged in SOL</dt><dd id="solTotal">—</dd></div>
         </dl>
       </section>
       <section class="action">
-        <p data-preview>Your agent creates a personal invoice for the wallet you choose.</p>
-        <template id="open">
-          <p>Open your activation wallet on Solana Mainnet. Check the recipient and USDC amount shown above before approving.</p>
-          <div class="qr"><img src="${qr}" alt="Solana Pay QR code for this USDC invoice"></div>
-          <a class="button" href="${payment_link}">Pay with Solana Pay</a>
-          <p>You can also enter the recipient and exact USDC amount shown on this open invoice. If another invoice has the same wallet and amount, use the QR for this order. Pay once from the activation wallet. This page updates automatically.</p>
-        </template>
-        <template id="issued">
-          <div class="verified" aria-hidden="true">✓</div>
-          <h2>Payment received</h2>
-          <p>Your agent can install and verify the license automatically. If you closed the agent, resume the same command.</p>
-          <a class="receipt" href="${explorer_link}">View transaction on Solana Explorer ↗</a>
-        </template>
-        <template id="superseded">
-          <h2>This wallet already has a license</h2>
-          <p>Use the installation where the paid order was created to retrieve the license. No payment is due here.</p>
-        </template>
+        <div class="line"><h2 data-i="heading">Payment</h2><span id="state" role="status">Checking</span></div>
+        <dl class="addresses">
+          <dt data-i="payer">Activation wallet</dt><dd><code id="payer">—</code></dd>
+          <dt data-i="merchant">Recipient</dt><dd><code id="merchant">—</code></dd>
+        </dl>
+        <div id="options" hidden>
+          <label for="wallet" data-i="wallet">Browser wallet</label>
+          <select id="wallet"></select>
+        </div>
+        <button id="action" type="button" disabled><span data-i="checking">Checking</span></button>
+        <p id="message" aria-live="polite"></p>
+        <button id="refresh" type="button" hidden data-i="refresh">Check again</button>
+        <noscript>Enable JavaScript in the browser with your wallet extension.</noscript>
       </section>
     </article>
-    <footer>You can close this page and reopen the same order link.</footer>
+    <footer>
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3M10 12v3"/></svg>
+      <span data-i="foot">Approve only in your wallet. A direct transfer won't activate the license.</span>
+    </footer>
   </main>
 </body>
 </html>

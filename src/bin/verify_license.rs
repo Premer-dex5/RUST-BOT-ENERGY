@@ -1,7 +1,7 @@
 //! Verify a purchased perpetual license with the same core used by the live signer.
 use std::{env, io::{self, Read}, process::ExitCode};
 
-use arb_core::{state::Pubkey, tx::builder::configure_live_license};
+use arb_core::{state::Pubkey, tx::builder::{CHAIN_MARKER, configure_live_license, configure_onchain_license}};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 
 fn verify() -> Result<(), &'static str> {
@@ -20,6 +20,10 @@ fn verify() -> Result<(), &'static str> {
         return Err("Invalid license length");
     }
     let token = token.trim_end_matches(['\r', '\n']);
+    if token == CHAIN_MARKER {
+        println!("{}", configure_onchain_license(payer)?);
+        return Ok(());
+    }
     let payload = token.strip_prefix("arb1.").ok_or("Invalid license format")?;
     let bytes = URL_SAFE_NO_PAD.decode(payload).map_err(|_| "Invalid license encoding")?;
     if bytes.len() != 105 || bytes[32..40] != [0; 8] || bytes[40] != 1 {

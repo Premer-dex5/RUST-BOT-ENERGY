@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Open or resume a Solana Mainnet USDC order and install its wallet-bound license (Linux)."""
+"""Open a local Mainnet checkout or restore an existing license. No secret keys."""
 import argparse
 import contextlib
 import fcntl
-from html.parser import HTMLParser
+import base64
+import http.server
+import threading
 import json
 import os
 from pathlib import Path
@@ -16,23 +18,15 @@ import sys
 import tempfile
 import time
 import tomllib
-import urllib.error
-import urllib.parse
-import urllib.request
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import license_chain as chain
+from license_chain import CheckoutError, require, ALPHABET, MARKER
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFIER = ROOT / "bin/musl/verify_license"
-USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-TRANSIENT_CONNECTION_ERRORS = (TimeoutError, ConnectionRefusedError, ConnectionResetError)
-
-
-class CheckoutError(Exception):
-    pass
-
-
-class TemporaryServiceError(CheckoutError):
-    pass
+ENGINE = ROOT / "bin/musl/solana-arb-rust"
 
 
 def check_payer(value):
@@ -135,10 +129,10 @@ def with_license(raw, payer, token):
 
 
 def verify(token, payer):
-    if not isinstance(token, str) or not re.fullmatch(r"arb1\.[A-Za-z0-9_-]{140}", token):
+    if not isinstance(token, str) or (token != MARKER and not re.fullmatch(r"arb1\.[A-Za-z0-9_-]{140}", token)):
         raise CheckoutError("Invalid license format. The order is retained.")
     result = subprocess.run([VERIFIER, payer], input=token.encode(), stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, timeout=10)
+                            stderr=subprocess.DEVNULL, timeout=29)
     if result.returncode:
         raise CheckoutError("The packaged core rejected the license for this payer. The order is retained.")
 
@@ -154,6 +148,12 @@ def activate(path, payer, token):
     configured, active = config_values(raw)
     if configured != payer or active not in ("", token):
         raise CheckoutError("The local configuration changed. Your existing license is preserved.")
+    if token == MARKER:
+        if not active:
+            updated = with_license(raw, payer, token)
+            require(private_read(path, public_config=True) == raw, "Configuration changed. Resume activation.")
+            write_private(path, updated)
+        return
     destination = path.parent / "license.token"
     try:
         write_private(destination, (token + "\n").encode(), create=True)
@@ -169,88 +169,13 @@ def activate(path, payer, token):
     show_local_start(path)
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
-
-
-HTTP = urllib.request.build_opener(NoRedirect())
-
-
-def post(origin, endpoint, data):
-    if endpoint not in ("/api/order", "/api/claim"):
-        raise CheckoutError("Invalid checkout endpoint.")
-    request = urllib.request.Request(origin + endpoint, data=json.dumps(data).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
-    try:
-        with HTTP.open(request, timeout=15) as result:
-            status = result.status
-            body = result.read(8193)
-    except urllib.error.HTTPError as error:
-        if error.code in (429, 500, 502, 503, 504):
-            error.close()
-            raise TemporaryServiceError(f"Order service returned HTTP {error.code}. Resume the same order.") from None
-        if error.code in (401, 403) and endpoint == "/api/order":
-            error.close()
-            raise CheckoutError("Invoice not opened. Do not pay again. Keep the receipt and retry the same command later.") from None
-        if error.code == 410:
-            error.close()
-            raise CheckoutError("This license has been revoked. Do not pay again. Keep the receipt.") from None
-        if error.code == 409 and endpoint == "/api/order":
-            with error:
-                try:
-                    conflict = json.loads(error.read(8193))
-                except (UnicodeError, ValueError):
-                    conflict = {}
-            if isinstance(conflict, dict) and str(conflict.get("error", "")).startswith("This wallet already has a paid license."):
-                raise CheckoutError("This wallet already has a paid license. Do not pay again. "
-                                    "Restore the original receipt or activated configuration.") from None
-            raise CheckoutError("An existing checkout conflicts with this request. Do not pay again. "
-                                "Restore the original receipt.") from None
-        if error.code == 409 and endpoint == "/api/claim":
-            with error:
-                status, body = error.code, error.read(8193)
-        else:
-            error.close()
-            raise CheckoutError(f"Order service returned HTTP {error.code}. Resume the same order.") from None
-    except TRANSIENT_CONNECTION_ERRORS:
-        raise TemporaryServiceError("The order service connection failed. Resume with the same receipt.") from None
-    except urllib.error.URLError as error:
-        if isinstance(error.reason, TRANSIENT_CONNECTION_ERRORS):
-            raise TemporaryServiceError("The order service connection failed. Resume with the same receipt.") from None
-        raise CheckoutError("The order service is unreachable. Resume this order using the same local receipt.") from None
-    if len(body) > 8192:
-        raise CheckoutError("Oversized order response.")
-    payload = json.loads(body)
-    if not isinstance(payload, dict):
-        raise CheckoutError("Invalid order response.")
-    return status, payload
-
-
-def checkout_profile():
-    profile = json.loads((ROOT / "deployment/license-payment.json").read_text())
-    origin = profile["order_service"]
-    u = urllib.parse.urlsplit(origin)
-    if (profile.get("provider"), profile.get("network"), profile.get("currency"), profile.get("mint")) != (
-            "solana-pay", "mainnet-beta", "USDC", USDC_MINT):
-        raise CheckoutError("This package requires the Solana Mainnet USDC checkout profile.")
-    if (u.scheme != "https" or not u.hostname or not origin.isascii() or
-            u.username is not None or u.password is not None or u.query or u.fragment or
-            re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]+)?(?:/[A-Za-z0-9_-]+)*", origin) is None):
-        raise CheckoutError("The package does not specify a valid HTTPS checkout address.")
-    if type(profile.get("amount_atomic")) is not int or not 0 < profile["amount_atomic"] < 2**63:
-        raise CheckoutError("Invalid USDC price in the release profile.")
-    check_payer(profile.get("merchant"))
-    return profile
-
-
 @contextlib.contextmanager
 def locked_state(payer):
     root = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     if not root.is_absolute():
         raise CheckoutError("XDG_STATE_HOME must be absolute.")
     root.mkdir(exist_ok=True, parents=True, mode=0o700)
-    for name in ("rust-bot-energy", "solana-pay-mainnet-orders", payer):
+    for name in ("rust-bot-energy", "mainnet-pda-v1", payer):
         root /= name
         root.mkdir(exist_ok=True, mode=0o700)
         info = root.lstat()
@@ -269,151 +194,204 @@ def locked_state(payer):
         os.close(fd)
 
 
-def valid_order_id(value):
-    return isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{32}", value) is not None
+def core_check(payer):
+    r = subprocess.run([ENGINE, "--check-onchain-license", payer], capture_output=True,
+                       timeout=29, env={"PATH":"/usr/bin:/bin"})
+    result = json.loads(r.stdout)
+    require(result.get("network") == chain.PROFILE["network"], "Wrong network in the license checker.")
+    if r.returncode == 3 and result.get("status") == "unpaid" and result.get("error") == "LicensePdaNotFound":
+        return False
+    require(r.returncode == 0 and result.get("status") == "activated" and result.get("payer") == payer
+            and result.get("pda") == chain.terms(payer)["license"] and result.get("proof") == "finalized_pda"
+            and result.get("program") == chain.PROGRAM and result.get("usdc_atomic") == chain.PRICE
+            and result.get("permits_live") is True,
+            "The engine could not verify the Mainnet license. Do not send funds. Retry the same command.")
+    return True
 
 
-def order_state(path, payer, origin, *, create=True):
-    try:
-        state = json.loads(private_read(path))
-    except FileNotFoundError:
-        if not create:
-            return None
-        state = {"payer": payer, "origin": origin, "receipt": secrets.token_urlsafe(32), "public_checkout": True}
-        write_private(path, json.dumps(state).encode(), create=True)
-    if (not isinstance(state, dict) or state.get("payer") != payer or state.get("origin") != origin or
-            not isinstance(state.get("receipt"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", state["receipt"]) or
-            ("public_checkout" in state and state["public_checkout"] is not True) or
-            ("invoice" in state and (not isinstance(state["invoice"], dict) or not state.get("order_id"))) or
-            ("order_id" in state and not valid_order_id(state["order_id"]))):
-        raise CheckoutError("Order state does not match this wallet and seller.")
-    return state
-
-
-def check_terminal(status):
-    if status == "revoked":
-        raise CheckoutError("This license has been revoked. Do not pay again. Keep the receipt.")
-    if status == "superseded":
-        raise CheckoutError("Another order for this wallet has already been confirmed. "
-                            "Do not pay again. This receipt is retained. Resume the confirmed order.")
-    if status == "duplicate_payment":
-        raise CheckoutError("The seller detected another payment and must reconcile it. "
-                            "Do not pay again. Keep this receipt until the payments have been reconciled.")
-
-
-class InvoicePage(HTMLParser):
-    """Read the fields displayed by the hosted v4 invoice."""
-    def __init__(self):
-        super().__init__()
-        self.fields = {}
-        self.links = []
-        self.end_tag = self.field = self.label = None
-        self.text = []
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        classes = attrs.get("class", "").split()
-        if tag == "a" and "button" in classes:
-            self.links.append(attrs.get("href", ""))
-        if tag == "dt":
-            field = "label"
-        elif tag == "dd" and self.label:
-            field = self.label
-        elif tag == "div" and "amount" in classes:
-            field = "amount"
-        elif tag == "div" and "status" in classes:
-            field = "status"
-        else:
+class Checkout:
+    """One local order per wallet. Save the pending blockhash before returning a request."""
+    def __init__(self, path, payer, journal):
+        self.path, self.payer, self.journal = path, payer, journal
+        self.t = chain.terms(payer)
+        self.lock = threading.RLock()
+        self.done = threading.Event()
+        self.cache, self.cached_at = None, 0
+        self.pending = None
+        try:
+            row = json.loads(private_read(journal))
+        except FileNotFoundError:
             return
-        if self.end_tag:
-            raise CheckoutError("Ambiguous invoice page.")
-        self.end_tag, self.field, self.text = tag, field, []
+        require(row.get("payer") == payer and row.get("program") == chain.PROGRAM and
+                row.get("genesis") == chain.GENESIS and row.get("phase") in ("pending", "expired", "active"),
+                "Local order state is inconsistent. Please check the license directly.")
+        if row["phase"] == "pending":
+            require(type(row.get("last")) is int and row["last"] > 0 and chain.decode(row["blockhash"])
+                    and type(row.get("fee")) is int and type(row.get("deposit")) is int,
+                    "Cannot determine the last request lifetime.")
+            self.pending = row
 
-    def handle_data(self, data):
-        if self.end_tag:
-            self.text.append(data)
+    def record(self, phase, **fields):
+        row = dict(payer=self.payer, program=chain.PROGRAM, genesis=chain.GENESIS, phase=phase, **fields)
+        write_private(self.journal, json.dumps(row, separators=(",",":")).encode())
+        self.pending = row if phase == "pending" else None
+        self.cache = None
 
-    def handle_endtag(self, tag):
-        if tag != self.end_tag:
-            return
-        value = " ".join("".join(self.text).split())
-        if self.field == "label":
-            self.label = value
+    def finish(self):
+        # The Rust verifier independently re-reads the finalized PDA before configuration changes.
+        activate(self.path, self.payer, MARKER)
+        self.record("active")
+        self.done.set()
+        return dict(self.t, status="active")
+
+    def refresh(self, force=False, prepare=False):
+        if self.done.is_set():
+            return dict(self.t, status="active")
+        age = time.monotonic() - self.cached_at
+        if not force and not prepare and self.cache and age < (2 if self.pending else 10):
+            return self.cache
+        epoch = chain.rpc("getEpochInfo", [chain.FINAL]) if self.pending else None
+        state = chain.decision(self.t, epoch["absoluteSlot"] if epoch else 0)
+        if state["status"] == "active":
+            return self.finish()
+        if self.pending:
+            if epoch["blockHeight"] <= self.pending["last"]:
+                return self.remember(dict(state, status="pending", signature=self.pending.get("signature"),
+                                          fee=self.pending["fee"], deposit=self.pending["deposit"]))
+            self.record("expired")
+            return self.remember(dict(state, status="expired"))
+        invoice, block, message = chain.quote(self.t, state)
+        invoice["required_sol"] = invoice["fee"] + invoice["deposit"] + invoice["reserve"]
+        if not prepare or invoice["status"] != "unpaid":
+            return self.remember(invoice)
+        require(config_values(private_read(self.path, public_config=True)) == (self.payer, ""),
+                "The local configuration changed. Restart the checkout.")
+        if self.cache and self.cache.get("status") == "unpaid":
+            require((invoice["fee"],invoice["deposit"]) == (self.cache.get("fee"),self.cache.get("deposit")),
+                    "Refresh the displayed fee and deposit before continuing.")
+        raw = bytes([1]) + bytes(64) + message
+        chain.simulate(self.t, raw)
+        self.record("pending", blockhash=block["blockhash"], last=block["lastValidBlockHeight"],
+                    fee=invoice["fee"], deposit=invoice["deposit"])
+        return dict(invoice, status="ready", transaction=chain.b64(raw))
+
+    def remember(self, state):
+        self.cached_at = time.monotonic()
+        self.cache = state
+        return state
+
+    def submit(self, body):
+        require(body.get("payer") == self.payer, "Wrong payer.")
+        state = self.refresh(force=True)
+        if state["status"] != "pending" or self.pending.get("signature"):
+            return state
+        wire = None
+        if set(body) == {"payer","signed"}:
+            wire = base64.b64decode(body["signed"], validate=True)
+            expected = chain.message(self.t, self.pending["blockhash"])
+            require(len(wire) == 65 + len(expected) and wire[0] == 1 and any(wire[1:65])
+                    and wire[65:] == expected, "Wallet changed the licensed transaction.")
+            signature = chain.encode(wire[1:65])
         else:
-            if self.field in self.fields:
-                raise CheckoutError("Duplicate invoice field.")
-            self.fields[self.field] = value
-            if tag == "dd":
-                self.label = None
-        self.end_tag = self.field = None
+            require(set(body) == {"payer","signature"} and any(chain.decode(body["signature"],64)),
+                    "Expected the wallet transaction signature.")
+            signature = body["signature"]
+        pending = self.pending
+        self.record("pending", blockhash=pending["blockhash"], last=pending["last"],
+                    fee=pending["fee"], deposit=pending["deposit"], signature=signature)
+        # signAndSend wallets already published. A signature is only a hint, never a grant.
+        if wire is not None:
+            result = chain.rpc("sendTransaction", [chain.b64(wire),
+                               {"encoding":"base64","preflightCommitment":"confirmed",
+                                "skipPreflight":False,"maxRetries":4}])
+            require(result == signature, "Delivery uncertain. Wait for finalized state.")
+        return dict(state, signature=signature)
 
 
-def fetch_invoice(url):
-    request = urllib.request.Request(url, headers={"Accept": "text/html"})
-    with HTTP.open(request, timeout=15) as result:
-        if result.status != 200 or result.geturl() != url or result.headers.get_content_type() != "text/html":
-            raise CheckoutError("Could not verify the order page. Do not pay.")
-        data = result.read(256 * 1024 + 1)
-    if len(data) > 256 * 1024:
-        raise CheckoutError("Oversized invoice page.")
-    return data.decode("utf-8")
+def handler_for(checkout, prefix):
+    assets = {"":("order.html","text/html"), "checkout.css":("checkout.css","text/css"),
+              "checkout.js":("checkout.js","application/javascript")}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(8)
+
+        def reply(self, code, body, mime="application/json"):
+            if not isinstance(body, bytes):
+                body = json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", mime+"; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.send_header("Referrer-Policy","no-referrer")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cache-Control","no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def handle_request(self, post):
+            host = "127.0.0.1:" + str(self.server.server_port)
+            if (self.headers.get("Host") != host or not self.path.startswith(prefix)
+                    or self.headers.get("Origin", "http://"+host) != "http://"+host):
+                return self.reply(403, {})
+            op = self.path[len(prefix):]
+            if not post and op in assets:
+                file, mime = assets[op]
+                return self.reply(200, (ROOT / "checkout" / file).read_bytes(), mime)
+            if (post and op not in ("prepare","submit")) or (not post and op != "status"):
+                return self.reply(404, {})
+            try:
+                if post:
+                    require(self.headers.get("Origin") == "http://"+host and
+                            self.headers.get_content_type() == "application/json" and
+                            not self.headers.get("Transfer-Encoding"), "Invalid origin or content type.")
+                    length = int(self.headers.get("Content-Length", 0))
+                    require(1 <= length <= 2048,"Invalid body size.")
+                    body = json.loads(self.rfile.read(length))
+                    require(isinstance(body, dict) and body.get("payer") == checkout.payer, "Payer mismatch.")
+                with checkout.lock:
+                    answer = checkout.submit(body) if op == "submit" else checkout.refresh(prepare=op=="prepare")
+            except (OSError, ValueError, KeyError, TypeError, IndexError, CheckoutError, subprocess.SubprocessError):
+                return self.reply(503, {"status":"unavailable","error":"Check the existing license and retry. Do not transfer manually."})
+            return self.reply(200, answer)
+
+        def do_GET(self):
+            self.handle_request(False)
+
+        def do_POST(self):
+            self.handle_request(True)
+
+    return Handler
 
 
-def usdc_units(value):
-    match = re.fullmatch(r"(0|[1-9][0-9]{0,12})(?:\.([0-9]{1,6}))?", value)
-    if not match:
-        raise CheckoutError("Invalid invoice amount.")
-    units = int(match[1]) * 1_000_000 + int((match[2] or "").ljust(6, "0"))
-    if not 0 < units < 2**63:
-        raise CheckoutError("Invalid invoice amount.")
-    return units
-
-
-def verify_order(order, profile, state, payer):
-    if order.get("payment_policy") != "activation-wallet-v1":
-        raise CheckoutError("The service did not confirm the activation-wallet payment rule. Do not pay.")
-    if any(order.get(field) != profile[field] for field in ("network", "currency", "mint")):
-        raise CheckoutError("The invoice does not match the Solana Mainnet USDC profile. Do not pay.")
-    if ("payer" in order and order["payer"] != payer) or ("merchant" in order and order["merchant"] != profile["merchant"]):
-        raise CheckoutError("The invoice belongs to another wallet or recipient.")
-    if not valid_order_id(order.get("order_id")) or order.get("url") != f"{profile['order_service']}/order/{order['order_id']}":
-        raise CheckoutError("Invalid order page.")
-    if "order_id" in state and state["order_id"] != order["order_id"]:
-        raise CheckoutError("The order number changed. No second checkout will be opened.")
-
-
-def open_invoice_terms(url, profile, state, payer, order_id):
-    page = InvoicePage()
-    page.feed(fetch_invoice(url))
-    page.close()
-    fields = page.fields
-    if fields.get("Activation wallet") != payer or fields.get("Payment recipient") != profile["merchant"] or fields.get("Order") != order_id:
-        raise CheckoutError("The displayed wallet, recipient or invoice number does not match. Do not pay.")
-    if fields.get("status") == "Payment confirmed. Your license is ready." and not page.links:
-        return None  # The transfer finalized between the two reads. Go straight to claim.
-    if fields.get("status") != "Awaiting finalized Mainnet payment":
-        raise CheckoutError("The invoice is not open. Do not pay again.")
-    displayed, _, asset = fields.get("amount", "").rpartition(" ")
-    if asset != "USDC":
-        raise CheckoutError("The invoice does not show USDC. Do not pay.")
-    amount = usdc_units(displayed)
-    saved = state.get("invoice", {})
-    if saved and (saved.get("amount_atomic"), saved.get("merchant")) != (amount, profile["merchant"]):
-        raise CheckoutError("The saved invoice terms changed. Do not pay again.")
-    historical = state.get("order_id") == order_id and not state.get("public_checkout")
-    if not saved and not historical and amount != profile["amount_atomic"]:
-        raise CheckoutError("The invoice does not match the product price. Do not pay.")
-    # v4 also renders a Solana Pay button. Ordinary SPL payments do not need its reference.
-    if len(page.links) > 1:
-        raise CheckoutError("Ambiguous invoice payment links.")
-    if page.links:
-        link = urllib.parse.urlsplit(page.links[0])
-        params = urllib.parse.parse_qs(link.query, keep_blank_values=True, max_num_fields=16)
-        amounts = params.get("amount", [])
-        if (link.scheme != "solana" or link.netloc or link.fragment or link.path != profile["merchant"]
-                or params.get("spl-token") != [profile["mint"]] or len(amounts) != 1 or usdc_units(amounts[0]) != amount):
-            raise CheckoutError("The payment button differs from the displayed invoice. Do not pay.")
-    return {"amount_atomic": amount, "merchant": profile["merchant"], "payment_mode": "v4"}
+def serve(checkout):
+    prefix = "/" + secrets.token_urlsafe(24) + "/"
+    with http.server.ThreadingHTTPServer(("127.0.0.1",0), handler_for(checkout,prefix)) as server:
+        server.timeout = 1
+        print(f"http://127.0.0.1:{server.server_port}{prefix}", flush=True)
+        poll_at = time.monotonic()
+        stop_at = time.monotonic() + 1800
+        while not checkout.done.is_set() and time.monotonic() < stop_at:
+            server.handle_request()
+            if checkout.pending and time.monotonic() >= poll_at:
+                try:
+                    with checkout.lock:
+                        checkout.refresh()
+                except (OSError, ValueError, KeyError, TypeError, IndexError, CheckoutError, subprocess.SubprocessError):
+                    pass  # Stay pending on outages. Only a verified record may activate the buyer.
+                poll_at = time.monotonic()+3
+        if not checkout.done.is_set():
+            raise CheckoutError("Local session ended. Run the same command to recover the original purchase.")
+        print("Verified the finalized Mainnet license and saved the configuration.", flush=True)
+        show_local_start(checkout.path)
+        # Keep the confirmation page available briefly after CLI activation.
+        until = time.monotonic()+19
+        while time.monotonic() < until:
+            server.handle_request()
 
 
 def run(path, requested_payer):
@@ -424,83 +402,40 @@ def run(path, requested_payer):
     if requested_payer and configured and configured != requested_payer:
         raise CheckoutError("The activation address differs from wallet.payer.")
     payer = check_payer(configured or requested_payer)
-    with locked_state(payer) as (state_path, owns_lock):
-        if not owns_lock:
-            profile = checkout_profile()
-            origin = profile["order_service"]
-            state = order_state(state_path, payer, origin, create=False)
-            if state is not None and state.get("invoice", {}).get("payment_mode") == "v4":
-                url = f"{origin}/order/{state['order_id']}"
-                if open_invoice_terms(url, profile, state, payer, state["order_id"]):
-                    print(url, flush=True)
-                else:
-                    print("Payment confirmed. The first client is retrieving the license. Do not pay again.", flush=True)
-            else:
-                print("Another local client is opening this invoice. Run the same command shortly to get its link.", flush=True)
-            return
+    with locked_state(payer) as (journal, locked):
+        require(locked, "This wallet already has a local checkout. Use the existing page.")
         init_config(path, payer)
         raw = private_read(path, public_config=True)
         configured, active = config_values(raw)
-        if configured != payer:
-            raise CheckoutError("The activation wallet changed.")
+        require(configured == payer, "The activation wallet changed.")
         if active:
             verify(active, payer)
-            print("This wallet already has a verified license in " + path.name + ".", flush=True)
+            if path.stat().st_mode & 0o077:
+                require(private_read(path, public_config=True) == raw, "The configuration changed.")
+                write_private(path, raw)
+            print("License verified by the engine. No payment required.", flush=True)
             show_local_start(path)
             return
         try:
-            prior_token = private_read(path.parent / "license.token").decode().rstrip("\r\n")
+            prior = private_read(path.parent / "license.token").decode().rstrip("\r\n")
         except FileNotFoundError:
-            prior_token = None
-        if prior_token is not None:
-            activate(path, payer, prior_token)
+            prior = None
+        if prior is not None:
+            activate(path, payer, prior)
             return
-        with_license(raw, payer, "placeholder")
-        if not os.access(VERIFIER, os.X_OK):
-            raise CheckoutError("Packaged Linux license verifier is unavailable.")
-        profile = checkout_profile()
-        origin = profile["order_service"]
-        state = order_state(state_path, payer, origin)
-        credentials = {"payer": payer, "receipt": state["receipt"]}
-        status, order = post(origin, "/api/order", credentials)
-        if status not in (200, 201):
-            raise CheckoutError("Invoice not opened. Do not pay again. Keep the receipt and retry the same command later.")
-        check_terminal(order.get("status"))
-        if order.get("status") not in ("open", "issued"):
-            raise CheckoutError("Unknown order status. Resume the same order.")
-        verify_order(order, profile, state, payer)
-        order_id = order["order_id"]
-        terms = None
-        if order["status"] == "open":
-            if order.get("checkout_kind", "legacy") != "legacy":
-                raise CheckoutError("This checkout does not support the ordinary SPL transfer. Do not pay.")
-            terms = open_invoice_terms(order["url"], profile, state, payer, order_id)
-        if terms:
-            if "amount_atomic" in order and (type(order["amount_atomic"]) is not int or order["amount_atomic"] != terms["amount_atomic"]):
-                raise CheckoutError("The service price differs from the displayed invoice. Do not pay.")
-            state["invoice"] = terms
-        state["order_id"] = order_id
-        write_private(state_path, json.dumps(state).encode())
-        if terms:
-            print(order["url"], flush=True)
-        retry_delay = 2
-        while True:
-            try:
-                status, claim = post(origin, "/api/claim", credentials)
-            except TemporaryServiceError:
-                time.sleep(retry_delay)
-                retry_delay = min(30, retry_delay * 2)
-                continue
-            retry_delay = 2
-            if claim.get("order_id") != order_id or claim.get("payer") != payer:
-                raise CheckoutError("The claim does not match this order and wallet. The receipt is retained.")
-            check_terminal(claim.get("status"))
-            if status == 200 and claim.get("status") == "issued":
-                activate(path, payer, claim["token"])
-                return
-            if status != 202 or claim.get("status") != "open" or "token" in claim:
-                raise CheckoutError("Could not verify this order. Resume the same order.")
-            time.sleep(2)
+        with_license(raw, payer, MARKER)
+        require(os.access(VERIFIER, os.X_OK), "The Linux verifier must be executable.")
+        chain.profile()
+        if core_check(payer):
+            activate(path, payer, MARKER)
+            print("Existing Mainnet license restored. No payment required.", flush=True)
+            show_local_start(path)
+            return
+        checkout = Checkout(path, payer, journal)
+        if checkout.refresh()["status"] == "active":
+            show_local_start(path)
+            return
+        serve(checkout)
 
 
 if __name__ == "__main__":
@@ -511,7 +446,7 @@ if __name__ == "__main__":
     try:
         run(args.config.absolute(), args.payer)
     except KeyboardInterrupt:
-        parser.exit(130, "\nResume this order with the same command on this Linux account.\n")
+        parser.exit(130, "\nResume with the same command and wallet.\n")
     except (CheckoutError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as e:
-        msg = str(e) if isinstance(e, CheckoutError) else "Cannot complete checkout. Check connectivity, local files and settings, then resume the same order."
+        msg = str(e) if isinstance(e, CheckoutError) else "Cannot complete checkout. Check connectivity, local files and settings, then resume with the same wallet."
         parser.exit(2, msg + "\n")

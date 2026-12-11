@@ -309,6 +309,7 @@ enum ReadMode {
     Probe,
     Live,
     ProviderCheck,
+    LicenseCheck,
 }
 
 impl Settings {
@@ -323,6 +324,19 @@ impl Settings {
     /// Validate the local credential before opening any vendor connection or wallet.
     pub fn from_live_path(path: &Path) -> Result<Self, NetworkError> {
         Self::read_path(path, ReadMode::Live)
+    }
+
+    /// Parse the same wallet, seed list, routing limits and fee policy as the engine.
+    /// No configured RPC, keypair, market data, sender or trading task is started.
+    pub fn activate_onchain(path: &Path) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
+        let config = Self::read_path(path, ReadMode::LicenseCheck)?;
+        let mut report = crate::tx::builder::configure_onchain_license(config.payer)?;
+        report["mode"] = "configured_dry_run".into();
+        report["pool_seeds"] = config.pool_seeds.len().into();
+        report["min_input"] = config.optimizer.min_amount_in.into();
+        report["network_connections_to_trading_services"] = 0.into();
+        report["trading_started"] = false.into();
+        Ok(report)
     }
 
     fn read_path(path: &Path, mode: ReadMode) -> Result<Self, NetworkError> {
@@ -344,6 +358,9 @@ impl Settings {
         // The offline check exercises live provider rules even for a dry-run template.
         // Its settings are private to the check and cannot be passed to the engine.
         let dry_run = dry_run && mode != ReadMode::ProviderCheck;
+        if mode == ReadMode::LicenseCheck && (!dry_run || license_key != crate::tx::builder::CHAIN_MARKER) {
+            return Err(NetworkError::Config("Expected dry_run and matching on-chain license profile"));
+        }
         if mode == ReadMode::Live {
             let actual = wallet.payer.parse().unwrap_or_default();
             crate::tx::builder::configure_live_license(license_key, actual)
@@ -461,20 +478,25 @@ impl Settings {
                 "max_discovery_swap_fee_bps must be between 1 and 10000",
             ));
         }
-        let rpc_endpoint = setting_from_environment(
-            &network.rpc_url_env,
-            "RPC URL is missing from the environment",
-        )?;
-        let api_key = setting_from_environment(
-            &network.stream_key_env,
-            "gRPC token is missing from the environment",
-        )?;
-        let endpoint = match (network.stream_endpoint, network.stream_endpoint_env) {
-            (Some(endpoint), None) => endpoint,
-            (None, Some(name)) => {
-                setting_from_environment(&name, "gRPC endpoint is missing from the environment")?
-            }
-            _ => return Err(NetworkError::Config("configure one gRPC endpoint source")),
+        let (rpc_endpoint, api_key, endpoint) = if mode == ReadMode::LicenseCheck {
+            (String::new(), String::new(), String::new())
+        } else {
+            let rpc_endpoint = setting_from_environment(
+                &network.rpc_url_env,
+                "RPC URL is missing from the environment",
+            )?;
+            let api_key = setting_from_environment(
+                &network.stream_key_env,
+                "gRPC token is missing from the environment",
+            )?;
+            let endpoint = match (network.stream_endpoint, network.stream_endpoint_env) {
+                (Some(endpoint), None) => endpoint,
+                (None, Some(name)) => {
+                    setting_from_environment(&name, "gRPC endpoint is missing from the environment")?
+                }
+                _ => return Err(NetworkError::Config("configure one gRPC endpoint source")),
+            };
+            (rpc_endpoint, api_key, endpoint)
         };
         let stream = StreamConfig {
             endpoint,

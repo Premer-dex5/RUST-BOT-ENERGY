@@ -1,5 +1,5 @@
 {
   "rustc": "commit-hash: e408947bfd200af42db322daf0fadfe7e26d3bd1",
-  "sha256": "a92aa7ceb69251451e47ab7fa192773444b6e9337adceb83a4bb12f1ff131f4c",
+  "sha256": "f970b8d54292ad9214ee09645186da82bff4bc10f662acd87058c67211f52a25",
   "target": "x86_64-unknown-linux-musl"
 }
